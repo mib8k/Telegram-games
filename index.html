@@ -6,9 +6,6 @@
   <title>مركز الألعاب — كاسحة الألغام وXO وبينغو</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    /* =====================================================================
-       1. Reset & Mobile-First Tokens (Dark Slate + Telegram Theme Sync)
-       ===================================================================== */
     :root {
       color-scheme: dark;
       --bg-base: #090d16;
@@ -54,9 +51,6 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* =====================================================================
-       2. Per-Game Restrained Dark-Slate Backdrops
-       ===================================================================== */
     .bg-layer {
       position: fixed;
       inset: 0;
@@ -79,22 +73,14 @@
       opacity: 0.06;
     }
 
-    .theme-hub {
-      background-image:
-        linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
-      background-size: 28px 28px;
-    }
-
-    /* Minesweeper: tactical contour + minefield grid */
+    .theme-hub,
     .theme-ms {
       background-image:
-        linear-gradient(to right, rgba(148, 163, 184, 0.065) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(148, 163, 184, 0.065) 1px, transparent 1px);
+        linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
       background-size: 24px 24px;
     }
 
-    /* XO: clean geometric X/O cross-grid */
     .theme-xo {
       background-image:
         linear-gradient(to right, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
@@ -102,7 +88,6 @@
       background-size: 48px 48px;
     }
 
-    /* Bingo: subtle ticket / number-matrix dots */
     .theme-bingo {
       background-image:
         radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px),
@@ -111,9 +96,6 @@
       background-size: 20px 20px, 40px 40px, 40px 40px;
     }
 
-    /* =====================================================================
-       3. Bounded Mobile-First Layout (max-width: 440px)
-       ===================================================================== */
     .wrap {
       position: relative;
       z-index: 1;
@@ -134,6 +116,24 @@
       border-radius: 14px;
       padding: 10px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .stack-sm {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .stack-md {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .stack-lg {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
 
     .row-flex {
@@ -271,12 +271,9 @@
       color: #ffe4e6;
     }
 
-    /* =====================================================================
-       4. Game Tabs & Stats
-       ===================================================================== */
     .tabs {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 5px;
       width: 100%;
     }
@@ -337,9 +334,6 @@
       font-weight: 800;
     }
 
-    /* =====================================================================
-       5. Minesweeper 7x7 Grid
-       ===================================================================== */
     .ms-grid {
       position: relative;
       z-index: 2;
@@ -386,18 +380,6 @@
       border-color: var(--rose);
     }
 
-    .duel-stack {
-      position: relative;
-      z-index: 2;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      width: 100%;
-    }
-
-    /* =====================================================================
-       6. XO 3x3 Square Grid
-       ===================================================================== */
     .xo-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -429,9 +411,6 @@
       border-color: var(--emerald);
     }
 
-    /* =====================================================================
-       7. Bingo 5x5 Square Grid & Drawn Pool
-       ===================================================================== */
     .bingo-grid {
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -493,9 +472,6 @@
       color: var(--amber);
     }
 
-    /* =====================================================================
-       8. Online Modal
-       ===================================================================== */
     .modal-bg {
       position: fixed;
       inset: 0;
@@ -552,13 +528,11 @@
   </style>
 </head>
 <body>
-  <!-- Dynamic Per-Game Backdrop -->
   <div id="bg-layer" class="bg-layer theme-hub" aria-hidden="true">
     <svg id="bg-svg" viewBox="0 0 800 1200" preserveAspectRatio="xMidYMid slice" fill="none"></svg>
   </div>
 
   <div class="wrap">
-    <!-- Top Header, Telegram Mini App Identity & Online Room Status -->
     <header class="card">
       <div class="row-flex" style="margin-bottom:8px;">
         <div class="row-flex" style="justify-content:flex-start;gap:8px;min-width:0;">
@@ -591,46 +565,40 @@
       <div id="net-peer-bar" class="hidden" style="margin-top:6px;font-size:0.7rem;color:var(--emerald);font-weight:700;"></div>
     </header>
 
-    <!-- Wizard Tabs: 1. Game -> 2. Mode -> 3. Play -->
-    <nav class="tabs" style="grid-template-columns:repeat(3,minmax(0,1fr));" aria-label="خطوات اللعب">
+    <nav class="tabs" aria-label="خطوات اللعب">
       <button type="button" class="tab-btn active" id="step-tab-game" onclick="App.goStep('game')">1️⃣ اختيار اللعبة</button>
       <button type="button" class="tab-btn" id="step-tab-mode" onclick="App.goStep('mode')">2️⃣ اختيار المود</button>
       <button type="button" class="tab-btn" id="step-tab-play" onclick="App.goStep('play')">3️⃣ اللعب</button>
     </nav>
 
-    <!-- Step 1: Choose Game -->
-    <section id="step-view-game" class="card" style="display:flex;flex-direction:column;gap:8px;">
+    <section id="step-view-game" class="card stack-md">
       <strong style="font-size:0.86rem;">اختر اللعبة للانتقال إلى اختيار المود</strong>
       <button type="button" class="btn btn-sky" style="width:100%;min-height:42px;" onclick="App.pickGame('ms')">💣 كاسحة الألغام 7×7</button>
       <button type="button" class="btn btn-emerald" style="width:100%;min-height:42px;" onclick="App.pickGame('xo')">❌⭕ إكس أو (XO 3×3)</button>
       <button type="button" class="btn btn-amber" style="width:100%;min-height:42px;" onclick="App.pickGame('bingo')">🎲 بينغو (5×5)</button>
     </section>
 
-    <!-- Step 2: Choose Mode -->
-    <section id="step-view-mode" class="card hidden" style="display:flex;flex-direction:column;gap:8px;">
+    <section id="step-view-mode" class="card stack-md hidden">
       <div class="row-flex">
         <strong id="mode-step-title" style="font-size:0.86rem;">اختر المود</strong>
         <button type="button" class="btn" onclick="App.goStep('game')">← تغيير اللعبة</button>
       </div>
-      <div id="mode-choices-ms" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+      <div id="mode-choices-ms" class="stack-sm hidden">
         <button type="button" class="btn btn-sky" style="width:100%;min-height:40px;" onclick="App.pickMode('ms', 'solo')">👤 فردي</button>
         <button type="button" class="btn btn-amber" style="width:100%;min-height:40px;" onclick="App.pickMode('ms', 'duel')">منافسة ⏳</button>
       </div>
-      <div id="mode-choices-xo" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+      <div id="mode-choices-xo" class="stack-sm hidden">
         <button type="button" class="btn btn-sky" style="width:100%;min-height:40px;" onclick="App.pickMode('xo', 'bot')">🤖 ضد البوت</button>
         <button type="button" class="btn btn-amber" style="width:100%;min-height:40px;" onclick="App.pickMode('xo', 'online')">🌐 أونلاين</button>
       </div>
-      <div id="mode-choices-bingo" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+      <div id="mode-choices-bingo" class="stack-sm hidden">
         <button type="button" class="btn btn-sky" style="width:100%;min-height:40px;" onclick="App.pickMode('bingo', 'bot')">🤖 ضد البوت</button>
         <button type="button" class="btn btn-amber" style="width:100%;min-height:40px;" onclick="App.pickMode('bingo', 'online')">🌐 أونلاين</button>
       </div>
     </section>
 
-    <!-- =================================================================== -->
-    <!-- HUB VIEW                                                            -->
-    <!-- =================================================================== -->
-    <main id="view-hub" style="display:flex;flex-direction:column;gap:8px;">
-      <div class="card" style="display:flex;flex-direction:column;gap:6px;">
+    <main id="view-hub" class="stack-md">
+      <div class="card stack-sm">
         <div class="row-flex">
           <strong style="font-size:0.88rem;">💣 كاسحة الألغام 7×7</strong>
           <span class="pill">فردي + منافسة ⏳</span>
@@ -641,7 +609,7 @@
         <button type="button" class="btn btn-sky" style="width:100%;" onclick="App.go('ms')">فتح كاسحة الألغام</button>
       </div>
 
-      <div class="card" style="display:flex;flex-direction:column;gap:6px;">
+      <div class="card stack-sm">
         <div class="row-flex">
           <strong style="font-size:0.88rem;">❌⭕ إكس أو (XO 3×3)</strong>
           <span class="pill">بوت + أونلاين</span>
@@ -652,7 +620,7 @@
         <button type="button" class="btn btn-emerald" style="width:100%;" onclick="App.go('xo')">فتح إكس أو XO</button>
       </div>
 
-      <div class="card" style="display:flex;flex-direction:column;gap:6px;">
+      <div class="card stack-sm">
         <div class="row-flex">
           <strong style="font-size:0.88rem;">🎲 بينغو (5×5)</strong>
           <span class="pill">بوت + أونلاين</span>
@@ -664,11 +632,8 @@
       </div>
     </main>
 
-    <!-- =================================================================== -->
-    <!-- 1. MINESWEEPER 7x7                                                  -->
-    <!-- =================================================================== -->
-    <section id="view-ms" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
-      <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+    <section id="view-ms" class="stack-md hidden">
+      <div class="card stack-md">
         <div class="row-flex">
           <div class="row-wrap">
             <button type="button" id="ms-m-solo" class="btn btn-sky" onclick="MS.setMode('solo')">👤 فردي</button>
@@ -686,8 +651,7 @@
 
       <div id="ms-notice" class="notice"></div>
 
-      <!-- Solo -->
-      <div id="ms-solo-box" style="display:flex;flex-direction:column;gap:8px;">
+      <div id="ms-solo-box" class="stack-md">
         <div class="card stats-4">
           <div class="stat-box">
             <div class="stat-lbl">الوقت ⏳</div>
@@ -716,14 +680,13 @@
         </div>
       </div>
 
-      <!-- Duel (منافسة ⏳) -->
-      <div id="ms-duel-box" class="hidden duel-stack">
+      <div id="ms-duel-box" class="stack-lg hidden">
         <div class="card row-flex">
           <span style="font-size:0.76rem;font-weight:800;color:var(--amber);">منافسة ⏳ • نفس الألغام</span>
           <span class="pill wait num">⏳ <span id="ms-d-time">0.0ث</span></span>
         </div>
 
-        <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="card stack-md">
           <div class="row-flex">
             <div style="min-width:0;">
               <div id="ms-d-name-0" style="font-size:0.8rem;font-weight:800;color:var(--sky);">اللاعب 1</div>
@@ -737,7 +700,7 @@
           <div id="ms-d-grid-0" class="ms-grid"></div>
         </div>
 
-        <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="card stack-md">
           <div class="row-flex">
             <div style="min-width:0;">
               <div id="ms-d-name-1" style="font-size:0.8rem;font-weight:800;color:var(--amber);">اللاعب 2</div>
@@ -753,11 +716,8 @@
       </div>
     </section>
 
-    <!-- =================================================================== -->
-    <!-- 2. XO 3x3                                                           -->
-    <!-- =================================================================== -->
-    <section id="view-xo" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
-      <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+    <section id="view-xo" class="stack-md hidden">
+      <div class="card stack-md">
         <div class="row-flex">
           <strong style="font-size:0.86rem;">❌⭕ إكس أو (3×3)</strong>
           <div class="row-wrap">
@@ -776,7 +736,7 @@
 
       <div id="xo-notice" class="notice"></div>
 
-      <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+      <div class="card stack-lg">
         <div id="xo-grid" class="xo-grid"></div>
         <div class="row-flex" style="justify-content:center;gap:8px;">
           <button type="button" class="btn btn-emerald" style="flex:1;" onclick="XO.reset(true)">🔄 جولة جديدة</button>
@@ -785,11 +745,8 @@
       </div>
     </section>
 
-    <!-- =================================================================== -->
-    <!-- 3. BINGO 5x5                                                        -->
-    <!-- =================================================================== -->
-    <section id="view-bingo" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
-      <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+    <section id="view-bingo" class="stack-md hidden">
+      <div class="card stack-md">
         <div class="row-flex">
           <strong style="font-size:0.86rem;">🎲 بينغو (5×5)</strong>
           <div class="row-wrap">
@@ -820,7 +777,7 @@
 
       <div id="b-notice" class="notice"></div>
 
-      <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+      <div class="card stack-md">
         <div class="row-flex">
           <span style="font-size:0.7rem;font-weight:700;color:var(--muted);">الأرقام المسحوبة:</span>
           <span id="b-drawn-cnt" class="num" style="font-size:0.7rem;font-weight:800;color:var(--amber);">0/25</span>
@@ -828,7 +785,7 @@
         <div id="b-pool" class="pool-strip"></div>
       </div>
 
-      <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+      <div class="card stack-lg">
         <div id="b-grid" class="bingo-grid"></div>
 
         <div id="b-setup-bar" class="row-flex">
@@ -836,7 +793,7 @@
           <button type="button" class="btn btn-emerald" style="flex:1;" onclick="BINGO.ready()">✅ جاهز</button>
         </div>
 
-        <div id="b-play-bar" class="hidden" style="display:flex;gap:6px;">
+        <div id="b-play-bar" class="row-flex hidden">
           <button type="button" id="b-draw-btn" class="btn btn-sky" style="flex:1;" onclick="BINGO.drawNumber()">🎲 سحب رقم</button>
           <button type="button" id="b-claim" class="btn btn-amber" style="flex:1;" onclick="BINGO.claim(false)">🏆 إعلان BINGO</button>
         </div>
@@ -844,9 +801,6 @@
     </section>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- ONLINE ROOM MODAL (Same-Browser Auto-Sync + WebRTC P2P)            -->
-  <!-- ===================================================================== -->
   <div id="net-modal" class="modal-bg hidden" role="dialog" aria-modal="true">
     <div class="modal-box">
       <div class="row-flex" style="border-bottom:1px solid var(--border);padding-bottom:8px;">
@@ -866,7 +820,7 @@
 
       <input id="net-name" type="hidden" value="لاعب" />
 
-      <div id="pane-create" style="display:flex;flex-direction:column;gap:8px;">
+      <div id="pane-create" class="stack-md">
         <button type="button" class="btn btn-sky" style="width:100%;min-height:40px;" onclick="Net.createRoom()">⚡ إنشاء ونسخ الرمز</button>
         <div id="net-room-badge" class="hidden" style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:8px;">
           <div class="row-flex">
@@ -881,7 +835,7 @@
         </div>
       </div>
 
-      <div id="pane-join" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+      <div id="pane-join" class="stack-md hidden">
         <button type="button" class="btn btn-emerald" style="width:100%;min-height:40px;" onclick="Net.joinInstant()">⚡ دخول الغرفة</button>
         <div class="hidden">
           <textarea id="net-offer-in" class="code-area"></textarea>
@@ -894,9 +848,6 @@
   </div>
 
   <script>
-    /* =====================================================================
-       Telegram Mini App SDK Bridge & Identity Resolver
-       ===================================================================== */
     const TG = (() => {
       const wa = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
       const user = wa && wa.initDataUnsafe && wa.initDataUnsafe.user ? wa.initDataUnsafe.user : null;
@@ -917,7 +868,6 @@
           ).trim();
 
           if (startParam) {
-            // Format: ROOM_<CODE> or <CODE>_<game>_<mode>
             const clean = startParam.replace(/^ROOM_/i, '');
             const parts = clean.split('_');
             if (!room && parts[0]) room = parts[0].toUpperCase();
@@ -952,9 +902,7 @@
           ? [user.first_name, user.last_name].filter(Boolean).join(' ').trim() || user.username || `لاعب ${user.id}`
           : 'لاعب';
 
-        if (nameInput) {
-          nameInput.value = displayName;
-        }
+        if (nameInput) nameInput.value = displayName;
 
         if (isMiniApp) {
           badge.className = 'pill tg';
@@ -969,9 +917,7 @@
         }
       }
 
-      function getUser() {
-        return user;
-      }
+      function getUser() { return user; }
 
       function getDefaultName() {
         if (!user) return 'لاعب';
@@ -981,9 +927,6 @@
       return { init, getUser, getDefaultName, getQueryParams };
     })();
 
-    /* =====================================================================
-       OnlineNet: Real Same-Browser + WebRTC 2-Player Room Engine
-       ===================================================================== */
     const Net = (() => {
       const CHANNEL_NAME = 'arcade_net_v1';
       const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
@@ -1006,7 +949,7 @@
 
       let info = {
         active: false,
-        role: null,        // 'host' | 'guest'
+        role: null,
         code: '',
         name: TG.getDefaultName(),
         peerId: null,
@@ -1021,7 +964,6 @@
       let hbTimer = null;
       let onPacket = null;
 
-            // Live Supabase Realtime sync for cross-device 2P play
       const SUPABASE_URL = 'https://yjvepbzyofobgkaancjq.supabase.co';
       const SUPABASE_ANON_KEY = 'sb_publishable_WMBb2K5LlTCh3HNpbGXs4A_WvrLkSR1';
       let sbSocket = null;
@@ -1068,9 +1010,7 @@
 
       function bindSupabaseRealtime(code) {
         cleanupSupabase();
-        if (!SUPABASE_URL || !SUPABASE_ANON_KEY || SUPABASE_ANON_KEY === 'YOUR_SUPABASE_ANON_KEY') {
-          return;
-        }
+        if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return;
         sbManualClose = false;
         const wsBase = SUPABASE_URL.replace(/^https?:\/\//i, (m) => (m.toLowerCase().startsWith('https') ? 'wss://' : 'ws://'));
         const wsUrl = `${wsBase}/realtime/v1/websocket?apikey=${encodeURIComponent(SUPABASE_ANON_KEY)}&vsn=1.0.0`;
@@ -1198,10 +1138,9 @@
         }
       }
 
-      // Live WebSocket room sync for cross-device 2P play while keeping Mini App open
       const WS_PUBLIC_ENDPOINTS = [
         (code) => `wss://socketsbay.com/wss/v2/1/demo/?room=${encodeURIComponent(code)}`,
-        (code) => `wss://ws.ifelse.io/`
+        () => 'wss://ws.ifelse.io/',
       ];
       let ws = null;
       let wsReconnectTimer = null;
@@ -1211,9 +1150,7 @@
       function emitWs(pkt) {
         emitSupabase(pkt);
         if (ws && ws.readyState === WebSocket.OPEN) {
-          try {
-            ws.send(JSON.stringify(pkt));
-          } catch (_) {}
+          try { ws.send(JSON.stringify(pkt)); } catch (_) {}
         }
       }
 
@@ -1231,9 +1168,8 @@
         const connectAttempt = () => {
           if (wsManualClose || !info.active || info.code !== code) return;
           const builder = WS_PUBLIC_ENDPOINTS[wsEndpointIdx % WS_PUBLIC_ENDPOINTS.length];
-          const url = builder(code);
           try {
-            ws = new WebSocket(url);
+            ws = new WebSocket(builder(code));
           } catch (_) {
             scheduleReconnect();
             return;
@@ -1247,8 +1183,7 @@
             try {
               const raw = typeof ev.data === 'string' ? ev.data : '';
               if (!raw) return;
-              const parsed = JSON.parse(raw);
-              handleIncoming(parsed);
+              handleIncoming(JSON.parse(raw));
             } catch (_) {}
           };
 
@@ -1288,21 +1223,6 @@
         let out = '';
         for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
         return out;
-      }
-
-      function enc(obj) {
-        const bytes = new TextEncoder().encode(JSON.stringify(obj));
-        let bin = '';
-        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-        return 'ARC:' + btoa(bin);
-      }
-
-      function dec(str) {
-        const raw = (str || '').trim();
-        const bin = atob(raw.startsWith('ARC:') ? raw.slice(4) : raw);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        return JSON.parse(new TextDecoder().decode(bytes));
       }
 
       function log(msg) {
@@ -1352,7 +1272,7 @@
           pill.classList.add('ok');
           label.textContent = `${info.code} • متصل`;
           peerBar.style.color = 'var(--emerald)';
-          peerBar.textContent = `خصم حقيقي متصل: ${info.peerName} (مزامنة مباشرة والنافذة مفتوحة)`;
+          peerBar.textContent = `خصم حقيقي متصل: ${info.peerName}`;
         } else {
           pill.classList.add('wait');
           label.textContent = `${info.code} • بانتظار`;
@@ -1581,37 +1501,30 @@
         paintStatus();
         send('system', 'room_create', { name, game: App.current() });
 
-        pc = new RTCPeerConnection(rtcConfig);
-        dc = pc.createDataChannel('arcade');
-        bindDataChannel(dc);
-        await pc.setLocalDescription(await pc.createOffer());
-        await waitIce(pc);
+        try {
+          pc = new RTCPeerConnection(rtcConfig);
+          dc = pc.createDataChannel('arcade');
+          bindDataChannel(dc);
+          await pc.setLocalDescription(await pc.createOffer());
+          await waitIce(pc);
+        } catch (_) {}
 
         const badge = document.getElementById('net-room-badge');
         const disp = document.getElementById('net-room-code-display');
-        if (badge && disp) { badge.classList.remove('hidden'); disp.textContent = code; }
-        const invitePayload = `ROOM_${code}`;
-        try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(invitePayload).catch(() => {}); } catch (_) {}
+        if (badge && disp) {
+          badge.classList.remove('hidden');
+          disp.textContent = code;
+        }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code).catch(() => {});
+          }
+        } catch (_) {}
         log(`✅ الغرفة [${code}] جاهزة وتم نسخ الرمز.`);
         if (typeof onPacket === 'function') {
           onPacket({ type: 'room_ready', gameType: 'system', code });
         }
         close();
-      }
-
-      async function acceptAnswer() {
-        if (!pc || !info.active) {
-          log('⚠️ أنشئ الغرفة أولاً.');
-          return;
-        }
-        try {
-          const data = dec(document.getElementById('net-answer-in').value);
-          await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
-          if (data.senderId) markPeerPresent(data.senderId, data.name || 'اللاعب 2');
-          log('⏳ جاري تثبيت اتصال WebRTC...');
-        } catch (_) {
-          log('❌ رمز الرد غير صالح.');
-        }
       }
 
       function joinInstant() {
@@ -1641,61 +1554,11 @@
         bindSameBrowserSync(code);
         paintStatus();
         send('system', 'room_join', { name, game: App.current() });
-        log(`✅ دخلت الغرفة [${code}].`); paintStatus();
+        log(`✅ دخلت الغرفة [${code}].`);
         if (typeof onPacket === 'function') {
           onPacket({ type: 'room_joined', gameType: 'system', code });
         }
         close();
-      }
-
-      async function createAnswer() {
-        const name = document.getElementById('net-name').value.trim() || TG.getDefaultName();
-        try {
-          const data = dec(document.getElementById('net-offer-in').value);
-          const code = (data.code || document.getElementById('net-code').value || randCode()).toUpperCase();
-          document.getElementById('net-code').value = code;
-
-          cleanupPeer();
-          seenSeq.clear();
-          info = {
-            active: true,
-            role: 'guest',
-            code,
-            name,
-            peerId: data.senderId || null,
-            peerName: data.name || 'المضيف',
-            peerConnected: false,
-            lastPeerSeen: 0,
-          };
-
-          writeRoomRecord(code, {
-            roomId: code,
-            guest: { senderId, name, seenAt: Date.now() },
-          });
-          bindSameBrowserSync(code);
-          paintStatus();
-
-          pc = new RTCPeerConnection(rtcConfig);
-          pc.ondatachannel = (ev) => {
-            dc = ev.channel;
-            bindDataChannel(dc);
-          };
-          await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
-          await pc.setLocalDescription(await pc.createAnswer());
-          await waitIce(pc);
-
-          document.getElementById('net-answer-out').value = enc({
-            type: 'answer',
-            code,
-            senderId,
-            name,
-            sdp: pc.localDescription,
-          });
-          send('system', 'room_join', { name, game: App.current() });
-          log('✅ تم توليد رمز الرد. انسخه وأرسله للمضيف.');
-        } catch (_) {
-          log('❌ رمز الدعوة غير صالح.');
-        }
       }
 
       function cleanupPeer() {
@@ -1740,14 +1603,6 @@
         document.getElementById('net-modal').classList.add('hidden');
       }
 
-      function copy(id) {
-        const el = document.getElementById(id);
-        if (!el || !el.value) return;
-        el.select();
-        el.setSelectionRange(0, el.value.length);
-        try { document.execCommand('copy'); log('📋 تم النسخ.'); } catch (_) {}
-      }
-
       function slot() {
         return info.active && info.role === 'guest' ? 1 : 0;
       }
@@ -1772,14 +1627,11 @@
       }
 
       return {
-        open, close, createRoom, acceptAnswer, joinInstant, createAnswer,
-        leave, copy, copyCode, send, slot, getInfo, setListener,
+        open, close, createRoom, joinInstant,
+        leave, copyCode, send, slot, getInfo, setListener,
       };
     })();
 
-    /* =====================================================================
-       1. Minesweeper 7x7 (Solo + Online 2P منافسة ⏳)
-       ===================================================================== */
     const MS = (() => {
       const R = 7, C = 7;
       const PRESETS = {
@@ -1879,8 +1731,7 @@
       function startClock() {
         stopClock();
         ticker = setInterval(() => {
-          if (!g || g.status !== 'playing' || g.gameOver) return;
-          if (!g.startedAt) return;
+          if (!g || g.status !== 'playing' || g.gameOver || !g.startedAt) return;
           g.timeMs = Math.max(0, performance.now() - g.startedAt);
           g.sec = g.timeMs / 1000;
           const sEl = document.getElementById('ms-s-time');
@@ -1918,9 +1769,7 @@
         if (s.eliminated) return;
         const key = k(r, c);
 
-        if (!g.startedAt) {
-          g.startedAt = performance.now();
-        }
+        if (!g.startedAt) g.startedAt = performance.now();
 
         if (forceFlag || s.flag) {
           if (s.rev.has(key)) return;
@@ -1982,9 +1831,7 @@
         const key = k(r, c);
         const ni = Net.getInfo();
 
-        if (!g.startedAt) {
-          g.startedAt = performance.now();
-        }
+        if (!g.startedAt) g.startedAt = performance.now();
 
         if (isFlag) {
           if (p.rev.has(key)) return;
@@ -2019,14 +1866,8 @@
           g.timeMs = Math.max(0, performance.now() - g.startedAt);
           g.sec = g.timeMs / 1000;
 
-          if (ni.active && opp && opp.alive && !opp.eliminated && !opp.done) {
-            g.status = 'finished';
-            g.gameOver = true;
-            g.winIdx = opp.idx;
-            stopClock();
-            note(`💥 انفجر ${p.name}! 🏆 فاز ${opp.name} في ${fmt(g.sec)}.`, 'win');
-          } else if (!ni.active && opp && opp.alive && !opp.eliminated && !opp.done) {
-            opp.done = true;
+          if (opp && opp.alive && !opp.eliminated && !opp.done) {
+            if (!ni.active) opp.done = true;
             g.status = 'finished';
             g.gameOver = true;
             g.winIdx = opp.idx;
@@ -2058,9 +1899,8 @@
 
         flood(g.counts, p.rev, p.flg, r, c);
         const safeTotal = R * C - g.minesCount;
-        const elapsedNowMs = Math.max(0, performance.now() - g.startedAt);
-        g.timeMs = elapsedNowMs;
-        g.sec = elapsedNowMs / 1000;
+        g.timeMs = Math.max(0, performance.now() - g.startedAt);
+        g.sec = g.timeMs / 1000;
 
         if (p.rev.size >= safeTotal) {
           p.done = true;
@@ -2401,9 +2241,6 @@
       return { reset, setMode, setDiff, toggleSoloFlag, toggleDuelFlag, stopClock, onPkt };
     })();
 
-    /* =====================================================================
-       2. XO 3x3 (Bot Easy/Medium/Hard + Online 2P)
-       ===================================================================== */
     const XO = (() => {
       const WINS = [
         [0,1,2],[3,4,5],[6,7,8],
@@ -2497,11 +2334,11 @@
       function reset(broadcast = false) {
         clearBotTimer();
         const ni = Net.getInfo();
-        mode = ni.active ? 'online' : (mode === 'online' ? 'bot' : mode);
+        if (ni.active) mode = 'online';
 
         let initialMsg = '🟢 دورك الآن (❌)';
         if (mode === 'online') {
-          if (!ni.peerConnected) {
+          if (!ni.active || !ni.peerConnected) {
             initialMsg = '⏳ بانتظار اللاعب الثاني...';
           } else {
             initialMsg = ni.role === 'host' ? '🟢 دورك الآن (❌)' : '⏳ دور المضيف (❌)...';
@@ -2554,7 +2391,7 @@
         const ni = Net.getInfo();
 
         if (g.mode === 'online') {
-          if (!remote && !ni.peerConnected) {
+          if (!remote && (!ni.active || !ni.peerConnected)) {
             g.msg = '⏳ بانتظار اللاعب الثاني...';
             render();
             return;
@@ -2638,6 +2475,7 @@
         const ni = Net.getInfo();
         if (pkt.type === 'peer_connected') {
           mode = 'online';
+          g.mode = 'online';
           if (!g.board.some(Boolean) && !g.done) {
             g.msg = ni.role === 'host' ? '🟢 دورك الآن (❌)' : '⏳ دور المضيف (❌)...';
           }
@@ -2656,6 +2494,7 @@
         }
         if (pkt.type === 'xo_mv') {
           mode = 'online';
+          g.mode = 'online';
           if (Array.isArray(pkt.board)) g.board = pkt.board;
           else if (typeof pkt.idx === 'number' && !g.board[pkt.idx]) g.board[pkt.idx] = pkt.sym || g.turn;
 
@@ -2681,11 +2520,12 @@
       }
 
       function setMode(m) {
+        mode = m;
         if (m === 'online' && !Net.getInfo().active) {
+          reset(false);
           Net.open('create');
           return;
         }
-        mode = m;
         reset(true);
       }
 
@@ -2723,14 +2563,12 @@
       return { reset, setMode, setDiff, forfeit, clearBotTimer, onPkt };
     })();
 
-    /* =====================================================================
-       3. Bingo 5x5 (Bot Easy/Medium/Hard + Online 2P)
-       ===================================================================== */
     const BINGO = (() => {
       let mode = 'bot';
       let diff = 'medium';
       let g = null;
       let botTimer = null;
+      let pktWinnerName = '';
 
       function clearBotTimer() {
         clearTimeout(botTimer);
@@ -2787,10 +2625,10 @@
       function reset(broadcast = false) {
         clearBotTimer();
         const ni = Net.getInfo();
-        mode = ni.active ? 'online' : (mode === 'online' ? 'bot' : mode);
+        if (ni.active) mode = 'online';
 
         let initialMsg = 'بدّل رقمين أو اخلط الشبكة ثم اضغط «جاهز».';
-        if (mode === 'online' && !ni.peerConnected) {
+        if (mode === 'online' && (!ni.active || !ni.peerConnected)) {
           initialMsg = '⏳ بانتظار اللاعب الثاني...';
         }
 
@@ -2820,11 +2658,12 @@
       }
 
       function setMode(m) {
+        mode = m;
         if (m === 'online' && !Net.getInfo().active) {
+          reset(false);
           Net.open('create');
           return;
         }
-        mode = m;
         reset(true);
       }
 
@@ -2845,7 +2684,7 @@
       function ready() {
         if (!g || g.phase !== 'setup') return;
         const ni = Net.getInfo();
-        if (g.mode === 'online' && !ni.peerConnected) {
+        if (g.mode === 'online' && (!ni.active || !ni.peerConnected)) {
           g.msg = '⏳ بانتظار اللاعب الثاني...';
           render();
           return;
@@ -2883,7 +2722,7 @@
         const myTurnIdx = ni.active && ni.role === 'guest' ? 1 : 0;
 
         if (!remote && g.mode === 'online') {
-          if (!ni.peerConnected) {
+          if (!ni.active || !ni.peerConnected) {
             g.msg = '⏳ بانتظار اللاعب الثاني...';
             render();
             return;
@@ -2981,8 +2820,6 @@
         }
         markVal(val, false);
       }
-
-      let pktWinnerName = '';
 
       function claim(remote = false) {
         if (!g || g.phase !== 'play') return;
@@ -3115,9 +2952,6 @@
       return { reset, setMode, setDiff, shuffle, ready, drawNumber, claim, clearBotTimer, onPkt };
     })();
 
-    /* =====================================================================
-       Top-Level Router, Packet Dispatcher & Per-Game Backdrops
-       ===================================================================== */
     const App = (() => {
       let cur = 'ms';
       let step = 'game';
@@ -3183,9 +3017,7 @@
           BINGO.clearBotTimer();
         }
         syncStepVisibility();
-        if (step === 'play') {
-          go(cur, true);
-        }
+        if (step === 'play') go(cur, true);
       }
 
       function pickGame(gameName) {
@@ -3204,23 +3036,18 @@
       function pickMode(gameName, chosenMode) {
         cur = gameName;
         step = 'play';
-        if (gameName === 'ms') {
-          MS.setMode(chosenMode);
-        } else if (gameName === 'xo') {
-          if (chosenMode === 'online' && !Net.getInfo().active) {
-            Net.open('create');
-          }
-          XO.setMode(chosenMode);
-        } else if (gameName === 'bingo') {
-          if (chosenMode === 'online' && !Net.getInfo().active) {
-            Net.open('create');
-          }
-          BINGO.setMode(chosenMode);
-        }
+        const spec = BACKDROPS[cur] || BACKDROPS.ms;
+        document.getElementById('bg-layer').className = `bg-layer ${spec.cls}`;
+        document.getElementById('bg-svg').innerHTML = spec.svg;
+        syncStepVisibility();
+
+        if (gameName === 'ms') MS.setMode(chosenMode);
+        else if (gameName === 'xo') XO.setMode(chosenMode);
+        else if (gameName === 'bingo') BINGO.setMode(chosenMode);
+
         if (Net.getInfo().active) {
           Net.send('system', 'go_mode', { game: gameName, mode: chosenMode });
         }
-        go(gameName, false);
       }
 
       Net.setListener((pkt) => {
