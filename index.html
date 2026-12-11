@@ -1097,6 +1097,7 @@
                 topic,
                 event: 'phx_join',
                 payload: {
+                  access_token: SUPABASE_ANON_KEY,
                   config: {
                     broadcast: { self: false, ack: false },
                     presence: { key: senderId },
@@ -1511,6 +1512,7 @@
               }
             }
           }
+          sendSupabasePresence(info.code);
           send('system', 'hb', { name: info.name, game: App.current() });
         }, 2000);
       }
