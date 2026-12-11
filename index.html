@@ -850,36 +850,29 @@
   <div id="net-modal" class="modal-bg hidden" role="dialog" aria-modal="true">
     <div class="modal-box">
       <div class="row-flex" style="border-bottom:1px solid var(--border);padding-bottom:8px;">
-        <strong style="font-size:0.86rem;">🌐 غرفة أونلاين (لاعبان حقيقيان)</strong>
-        <button type="button" class="btn" onclick="Net.close()">✕ إغلاق</button>
+        <strong style="font-size:0.86rem;">🌐 ربط سريع (لاعبان)</strong>
+        <button type="button" class="btn" onclick="Net.close()">✕</button>
       </div>
 
       <div class="row-flex">
-        <button type="button" id="tab-create" class="btn btn-sky" style="flex:1;" onclick="Net.open('create')">1️⃣ إنشاء غرفة</button>
-        <button type="button" id="tab-join" class="btn" style="flex:1;" onclick="Net.open('join')">2️⃣ انضمام</button>
+        <button type="button" id="tab-create" class="btn btn-sky" style="flex:1;" onclick="Net.open('create')">➕ إنشاء غرفة</button>
+        <button type="button" id="tab-join" class="btn" style="flex:1;" onclick="Net.open('join')">🔗 انضمام</button>
       </div>
 
-      <div class="stats-2">
-        <div>
-          <label style="display:block;font-size:0.66rem;color:var(--muted);margin-bottom:3px;">اسمك</label>
-          <input id="net-name" type="text" class="field" value="لاعب" maxlength="18" />
-        </div>
-        <div>
-          <label style="display:block;font-size:0.66rem;color:var(--muted);margin-bottom:3px;">رمز الغرفة</label>
-          <input id="net-code" type="text" class="field num" placeholder="مثال: ROOM77" maxlength="10" style="direction:ltr;text-align:left;text-transform:uppercase;" />
-        </div>
+      <div>
+        <label style="display:block;font-size:0.66rem;color:var(--muted);margin-bottom:3px;">رمز الغرفة</label>
+        <input id="net-code" type="text" class="field num" placeholder="مثال: AB12C" maxlength="10" style="direction:ltr;text-align:left;text-transform:uppercase;" />
       </div>
+
+      <input id="net-name" type="hidden" value="لاعب" />
 
       <div id="pane-create" style="display:flex;flex-direction:column;gap:8px;">
-        <button type="button" class="btn btn-sky" style="width:100%;" onclick="Net.createRoom()">⚡ فتح غرفة ونسخ الرمز</button>
-        <div style="font-size:0.68rem;color:var(--muted);">
-          كبسة واحدة لفتح غرفة ونسخ رمزها، أو اكتب الرمز واضغط «دخول سريع» والنافذة تبقى مفتوحة:
-        </div>
+        <button type="button" class="btn btn-sky" style="width:100%;min-height:40px;" onclick="Net.createRoom()">⚡ إنشاء ونسخ الرمز</button>
         <div id="net-room-badge" class="hidden" style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:8px;">
           <div class="row-flex">
-            <span style="font-size:0.7rem;color:var(--muted);">رمز غرفتك:</span>
-            <strong id="net-room-code-display" class="num" style="font-size:0.9rem;color:var(--emerald);letter-spacing:1px;"></strong>
-            <button type="button" class="btn btn-emerald" onclick="Net.copyCode()">📋 نسخ الرمز</button>
+            <span style="font-size:0.7rem;color:var(--muted);">رمز الغرفة:</span>
+            <strong id="net-room-code-display" class="num" style="font-size:0.95rem;color:var(--emerald);letter-spacing:1px;"></strong>
+            <button type="button" class="btn btn-emerald" onclick="Net.copyCode()">📋 نسخ</button>
           </div>
         </div>
         <div class="hidden">
@@ -889,14 +882,14 @@
       </div>
 
       <div id="pane-join" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
-        <button type="button" class="btn btn-emerald" style="width:100%;" onclick="Net.joinInstant()">⚡ دخول سريع للغرفة</button>
+        <button type="button" class="btn btn-emerald" style="width:100%;min-height:40px;" onclick="Net.joinInstant()">⚡ دخول الغرفة</button>
         <div class="hidden">
           <textarea id="net-offer-in" class="code-area"></textarea>
           <textarea id="net-answer-out" class="code-area" readonly></textarea>
         </div>
       </div>
 
-      <div id="net-log" class="notice" style="text-align:right;">جاهز للربط الفوري أو عبر WebRTC.</div>
+      <div id="net-log" class="notice" style="text-align:right;">جاهز للربط السريع.</div>
     </div>
   </div>
 
@@ -912,12 +905,29 @@
       function getQueryParams() {
         try {
           const sp = new URLSearchParams(window.location.search || '');
-          return {
-            room: (sp.get('room') || '').trim().toUpperCase(),
-            game: (sp.get('game') || '').trim().toLowerCase(),
-            step: (sp.get('step') || '').trim().toLowerCase(),
-            mode: (sp.get('mode') || '').trim().toLowerCase()
-          };
+          let room = (sp.get('room') || '').trim().toUpperCase();
+          let game = (sp.get('game') || '').trim().toLowerCase();
+          let step = (sp.get('step') || '').trim().toLowerCase();
+          let mode = (sp.get('mode') || '').trim().toLowerCase();
+
+          const startParam = (
+            (wa && wa.initDataUnsafe && wa.initDataUnsafe.start_param) ||
+            sp.get('tgWebAppStartParam') ||
+            ''
+          ).trim();
+
+          if (startParam) {
+            // Format: ROOM_<CODE> or <CODE>_<game>_<mode>
+            const clean = startParam.replace(/^ROOM_/i, '');
+            const parts = clean.split('_');
+            if (!room && parts[0]) room = parts[0].toUpperCase();
+            if (!game && parts[1] && ['ms', 'xo', 'bingo'].includes(parts[1].toLowerCase())) {
+              game = parts[1].toLowerCase();
+            }
+            if (!mode && parts[2]) mode = parts[2].toLowerCase();
+          }
+
+          return { room, game, step, mode };
         } catch (_) {
           return { room: '', game: '', step: '', mode: '' };
         }
@@ -1399,11 +1409,13 @@
         const badge = document.getElementById('net-room-badge');
         const disp = document.getElementById('net-room-code-display');
         if (badge && disp) { badge.classList.remove('hidden'); disp.textContent = code; }
-        try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).catch(() => {}); } catch (_) {}
-        log(`✅ الغرفة [${code}] جاهزة وتم نسخ الرمز. أرسل الرمز لخصمك ليدخل بكبسة.`);
+        const invitePayload = `ROOM_${code}`;
+        try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(invitePayload).catch(() => {}); } catch (_) {}
+        log(`✅ الغرفة [${code}] جاهزة وتم نسخ الرمز.`);
         if (typeof onPacket === 'function') {
           onPacket({ type: 'room_ready', gameType: 'system', code });
         }
+        close();
       }
 
       async function acceptAnswer() {
@@ -1452,7 +1464,7 @@
         if (typeof onPacket === 'function') {
           onPacket({ type: 'room_joined', gameType: 'system', code });
         }
-        setTimeout(() => close(), 350);
+        close();
       }
 
       async function createAnswer() {
