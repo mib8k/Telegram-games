@@ -591,13 +591,40 @@
       <div id="net-peer-bar" class="hidden" style="margin-top:6px;font-size:0.7rem;color:var(--emerald);font-weight:700;"></div>
     </header>
 
-    <!-- Single-Row Game Navigation -->
-    <nav class="tabs" aria-label="الألعاب">
-      <button type="button" class="tab-btn active" data-tab="hub" onclick="App.go('hub')">✨ الكل</button>
-      <button type="button" class="tab-btn" data-tab="ms" onclick="App.go('ms')">💣 ألغام 7×7</button>
-      <button type="button" class="tab-btn" data-tab="xo" onclick="App.go('xo')">❌⭕ XO</button>
-      <button type="button" class="tab-btn" data-tab="bingo" onclick="App.go('bingo')">🎲 بينغو</button>
+    <!-- Wizard Tabs: 1. Game -> 2. Mode -> 3. Play -->
+    <nav class="tabs" style="grid-template-columns:repeat(3,minmax(0,1fr));" aria-label="خطوات اللعب">
+      <button type="button" class="tab-btn active" id="step-tab-game" onclick="App.goStep('game')">1️⃣ اختيار اللعبة</button>
+      <button type="button" class="tab-btn" id="step-tab-mode" onclick="App.goStep('mode')">2️⃣ اختيار المود</button>
+      <button type="button" class="tab-btn" id="step-tab-play" onclick="App.goStep('play')">3️⃣ اللعب</button>
     </nav>
+
+    <!-- Step 1: Choose Game -->
+    <section id="step-view-game" class="card" style="display:flex;flex-direction:column;gap:8px;">
+      <strong style="font-size:0.86rem;">اختر اللعبة للانتقال إلى اختيار المود</strong>
+      <button type="button" class="btn btn-sky" style="width:100%;min-height:42px;" onclick="App.pickGame('ms')">💣 كاسحة الألغام 7×7</button>
+      <button type="button" class="btn btn-emerald" style="width:100%;min-height:42px;" onclick="App.pickGame('xo')">❌⭕ إكس أو (XO 3×3)</button>
+      <button type="button" class="btn btn-amber" style="width:100%;min-height:42px;" onclick="App.pickGame('bingo')">🎲 بينغو (5×5)</button>
+    </section>
+
+    <!-- Step 2: Choose Mode -->
+    <section id="step-view-mode" class="card hidden" style="display:flex;flex-direction:column;gap:8px;">
+      <div class="row-flex">
+        <strong id="mode-step-title" style="font-size:0.86rem;">اختر المود</strong>
+        <button type="button" class="btn" onclick="App.goStep('game')">← تغيير اللعبة</button>
+      </div>
+      <div id="mode-choices-ms" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+        <button type="button" class="btn btn-sky" style="width:100%;min-height:40px;" onclick="App.pickMode('ms', 'solo')">👤 فردي</button>
+        <button type="button" class="btn btn-amber" style="width:100%;min-height:40px;" onclick="App.pickMode('ms', 'duel')">منافسة ⏳</button>
+      </div>
+      <div id="mode-choices-xo" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+        <button type="button" class="btn btn-sky" style="width:100%;min-height:40px;" onclick="App.pickMode('xo', 'bot')">🤖 ضد البوت</button>
+        <button type="button" class="btn btn-amber" style="width:100%;min-height:40px;" onclick="App.pickMode('xo', 'online')">🌐 أونلاين</button>
+      </div>
+      <div id="mode-choices-bingo" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+        <button type="button" class="btn btn-sky" style="width:100%;min-height:40px;" onclick="App.pickMode('bingo', 'bot')">🤖 ضد البوت</button>
+        <button type="button" class="btn btn-amber" style="width:100%;min-height:40px;" onclick="App.pickMode('bingo', 'online')">🌐 أونلاين</button>
+      </div>
+    </section>
 
     <!-- =================================================================== -->
     <!-- HUB VIEW                                                            -->
@@ -844,37 +871,28 @@
       </div>
 
       <div id="pane-create" style="display:flex;flex-direction:column;gap:8px;">
-        <button type="button" class="btn btn-sky" style="width:100%;" onclick="Net.createRoom()">⚡ إنشاء الغرفة</button>
+        <button type="button" class="btn btn-sky" style="width:100%;" onclick="Net.createRoom()">⚡ فتح غرفة ونسخ الرمز</button>
         <div style="font-size:0.68rem;color:var(--muted);">
-          في نفس المتصفح أو الجهاز: يكفي أن يفتح اللاعب الثاني نفس رمز الغرفة ويضغط «انضمام فوري». للأجهزة البعيدة استخدم رمز الدعوة/الرد:
+          كبسة واحدة لفتح غرفة ونسخ رمزها، أو اكتب الرمز واضغط «دخول سريع» والنافذة تبقى مفتوحة:
         </div>
-        <div>
-          <div class="row-flex" style="margin-bottom:3px;">
-            <span style="font-size:0.68rem;font-weight:700;">رمز الدعوة (Offer):</span>
-            <button type="button" class="btn" onclick="Net.copy('net-offer-out')">📋 نسخ</button>
+        <div id="net-room-badge" class="hidden" style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:8px;">
+          <div class="row-flex">
+            <span style="font-size:0.7rem;color:var(--muted);">رمز غرفتك:</span>
+            <strong id="net-room-code-display" class="num" style="font-size:0.9rem;color:var(--emerald);letter-spacing:1px;"></strong>
+            <button type="button" class="btn btn-emerald" onclick="Net.copyCode()">📋 نسخ الرمز</button>
           </div>
-          <textarea id="net-offer-out" class="code-area" readonly placeholder="يظهر رمز الدعوة هنا..."></textarea>
         </div>
-        <div>
-          <span style="display:block;font-size:0.68rem;font-weight:700;margin-bottom:3px;">الصق رمز رد الضيف (Answer):</span>
-          <textarea id="net-answer-in" class="code-area" placeholder="الصق رمز الرد القادم من اللاعب الثاني..."></textarea>
-          <button type="button" class="btn btn-emerald" style="width:100%;margin-top:5px;" onclick="Net.acceptAnswer()">🔗 تثبيت اتصال الضيف</button>
+        <div class="hidden">
+          <textarea id="net-offer-out" class="code-area" readonly></textarea>
+          <textarea id="net-answer-in" class="code-area"></textarea>
         </div>
       </div>
 
       <div id="pane-join" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
-        <button type="button" class="btn btn-emerald" style="width:100%;" onclick="Net.joinInstant()">⚡ انضمام فوري (نفس المتصفح / الشبكة)</button>
-        <div>
-          <span style="display:block;font-size:0.68rem;font-weight:700;margin-bottom:3px;">أو الصق رمز الدعوة (Offer) للأجهزة البعيدة:</span>
-          <textarea id="net-offer-in" class="code-area" placeholder="الصق رمز الدعوة هنا..."></textarea>
-          <button type="button" class="btn btn-amber" style="width:100%;margin-top:5px;" onclick="Net.createAnswer()">📨 توليد رمز الرد</button>
-        </div>
-        <div>
-          <div class="row-flex" style="margin-bottom:3px;">
-            <span style="font-size:0.68rem;font-weight:700;">رمز الرد (أرسله للمضيف):</span>
-            <button type="button" class="btn" onclick="Net.copy('net-answer-out')">📋 نسخ</button>
-          </div>
-          <textarea id="net-answer-out" class="code-area" readonly placeholder="يظهر رمز الرد هنا..."></textarea>
+        <button type="button" class="btn btn-emerald" style="width:100%;" onclick="Net.joinInstant()">⚡ دخول سريع للغرفة</button>
+        <div class="hidden">
+          <textarea id="net-offer-in" class="code-area"></textarea>
+          <textarea id="net-answer-out" class="code-area" readonly></textarea>
         </div>
       </div>
 
@@ -890,6 +908,20 @@
       const wa = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
       const user = wa && wa.initDataUnsafe && wa.initDataUnsafe.user ? wa.initDataUnsafe.user : null;
       const isMiniApp = Boolean(wa && (wa.initData || user || wa.platform));
+
+      function getQueryParams() {
+        try {
+          const sp = new URLSearchParams(window.location.search || '');
+          return {
+            room: (sp.get('room') || '').trim().toUpperCase(),
+            game: (sp.get('game') || '').trim().toLowerCase(),
+            step: (sp.get('step') || '').trim().toLowerCase(),
+            mode: (sp.get('mode') || '').trim().toLowerCase()
+          };
+        } catch (_) {
+          return { room: '', game: '', step: '', mode: '' };
+        }
+      }
 
       function init() {
         document.documentElement.style.colorScheme = 'dark';
@@ -936,7 +968,7 @@
         return [user.first_name, user.last_name].filter(Boolean).join(' ').trim() || user.username || `لاعب ${user.id}`;
       }
 
-      return { init, getUser, getDefaultName };
+      return { init, getUser, getDefaultName, getQueryParams };
     })();
 
     /* =====================================================================
@@ -978,6 +1010,90 @@
       let bc = null;
       let hbTimer = null;
       let onPacket = null;
+
+      // Live WebSocket room sync for cross-device 2P play while keeping Mini App open
+      const WS_PUBLIC_ENDPOINTS = [
+        (code) => `wss://socketsbay.com/wss/v2/1/demo/?room=${encodeURIComponent(code)}`,
+        (code) => `wss://ws.ifelse.io/`
+      ];
+      let ws = null;
+      let wsReconnectTimer = null;
+      let wsManualClose = false;
+      let wsEndpointIdx = 0;
+
+      function emitWs(pkt) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          try {
+            ws.send(JSON.stringify(pkt));
+          } catch (_) {}
+        }
+      }
+
+      function bindWebSocketSync(code) {
+        cleanupWebSocket();
+        wsManualClose = false;
+        wsEndpointIdx = 0;
+
+        const scheduleReconnect = () => {
+          clearTimeout(wsReconnectTimer);
+          wsEndpointIdx += 1;
+          wsReconnectTimer = setTimeout(connectAttempt, 1800);
+        };
+
+        const connectAttempt = () => {
+          if (wsManualClose || !info.active || info.code !== code) return;
+          const builder = WS_PUBLIC_ENDPOINTS[wsEndpointIdx % WS_PUBLIC_ENDPOINTS.length];
+          const url = builder(code);
+          try {
+            ws = new WebSocket(url);
+          } catch (_) {
+            scheduleReconnect();
+            return;
+          }
+
+          ws.onopen = () => {
+            send('system', 'hello', { name: info.name, game: App.current() });
+          };
+
+          ws.onmessage = (ev) => {
+            try {
+              const raw = typeof ev.data === 'string' ? ev.data : '';
+              if (!raw) return;
+              const parsed = JSON.parse(raw);
+              handleIncoming(parsed);
+            } catch (_) {}
+          };
+
+          ws.onerror = () => {
+            try { ws.close(); } catch (_) {}
+          };
+
+          ws.onclose = () => {
+            ws = null;
+            if (!wsManualClose && info.active && info.code === code) {
+              scheduleReconnect();
+            }
+          };
+        };
+
+        connectAttempt();
+      }
+
+      function cleanupWebSocket() {
+        wsManualClose = true;
+        clearTimeout(wsReconnectTimer);
+        wsReconnectTimer = null;
+        if (ws) {
+          try {
+            ws.onopen = null;
+            ws.onmessage = null;
+            ws.onerror = null;
+            ws.onclose = null;
+            ws.close();
+          } catch (_) {}
+          ws = null;
+        }
+      }
 
       function randCode() {
         const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1048,7 +1164,7 @@
           pill.classList.add('ok');
           label.textContent = `${info.code} • متصل`;
           peerBar.style.color = 'var(--emerald)';
-          peerBar.textContent = `خصم حقيقي متصل: ${info.peerName} (بدون بوت)`;
+          peerBar.textContent = `خصم حقيقي متصل: ${info.peerName} (مزامنة مباشرة والنافذة مفتوحة)`;
         } else {
           pill.classList.add('wait');
           label.textContent = `${info.code} • بانتظار`;
@@ -1059,6 +1175,7 @@
 
       function emitRaw(pkt) {
         const serialized = JSON.stringify(pkt);
+        emitWs(pkt);
         if (dc && dc.readyState === 'open') {
           try { dc.send(serialized); } catch (_) {}
         }
@@ -1173,6 +1290,7 @@
 
       function bindSameBrowserSync(code) {
         cleanupSync();
+        bindWebSocketSync(code);
         if ('BroadcastChannel' in window) {
           bc = new BroadcastChannel(CHANNEL_NAME);
           bc.onmessage = (ev) => handleIncoming(ev.data);
@@ -1210,6 +1328,7 @@
       }
 
       function cleanupSync() {
+        cleanupWebSocket();
         clearInterval(hbTimer);
         hbTimer = null;
         if (bc) {
@@ -1277,14 +1396,11 @@
         await pc.setLocalDescription(await pc.createOffer());
         await waitIce(pc);
 
-        document.getElementById('net-offer-out').value = enc({
-          type: 'offer',
-          code,
-          senderId,
-          name,
-          sdp: pc.localDescription,
-        });
-        log(`تم إنشاء الغرفة [${code}]. في نفس المتصفح سينضم اللاعب الثاني فوراً عند إدخال الرمز.`);
+        const badge = document.getElementById('net-room-badge');
+        const disp = document.getElementById('net-room-code-display');
+        if (badge && disp) { badge.classList.remove('hidden'); disp.textContent = code; }
+        try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).catch(() => {}); } catch (_) {}
+        log(`✅ الغرفة [${code}] جاهزة وتم نسخ الرمز. أرسل الرمز لخصمك ليدخل بكبسة.`);
         if (typeof onPacket === 'function') {
           onPacket({ type: 'room_ready', gameType: 'system', code });
         }
@@ -1332,10 +1448,11 @@
         bindSameBrowserSync(code);
         paintStatus();
         send('system', 'room_join', { name, game: App.current() });
-        log(`✅ انضممت إلى الغرفة [${code}].`);
+        log(`✅ دخلت الغرفة [${code}].`);
         if (typeof onPacket === 'function') {
           onPacket({ type: 'room_joined', gameType: 'system', code });
         }
+        setTimeout(() => close(), 350);
       }
 
       async function createAnswer() {
@@ -1442,6 +1559,17 @@
         return info.active && info.role === 'guest' ? 1 : 0;
       }
 
+      function copyCode() {
+        const val = (document.getElementById('net-code').value || info.code || '').trim().toUpperCase();
+        if (!val) return;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(val).catch(() => {});
+          }
+        } catch (_) {}
+        log(`📋 تم نسخ الرمز [${val}].`);
+      }
+
       function getInfo() {
         return { ...info };
       }
@@ -1452,7 +1580,7 @@
 
       return {
         open, close, createRoom, acceptAnswer, joinInstant, createAnswer,
-        leave, copy, send, slot, getInfo, setListener,
+        leave, copy, copyCode, send, slot, getInfo, setListener,
       };
     })();
 
@@ -2798,7 +2926,8 @@
        Top-Level Router, Packet Dispatcher & Per-Game Backdrops
        ===================================================================== */
     const App = (() => {
-      let cur = 'hub';
+      let cur = 'ms';
+      let step = 'game';
       const BACKDROPS = {
         hub: {
           cls: 'theme-hub',
@@ -2833,6 +2962,71 @@
         },
       };
 
+      function syncStepVisibility() {
+        document.getElementById('step-tab-game').classList.toggle('active', step === 'game');
+        document.getElementById('step-tab-mode').classList.toggle('active', step === 'mode');
+        document.getElementById('step-tab-play').classList.toggle('active', step === 'play');
+
+        document.getElementById('step-view-game').classList.toggle('hidden', step !== 'game');
+        document.getElementById('step-view-mode').classList.toggle('hidden', step !== 'mode');
+        document.getElementById('view-hub').classList.add('hidden');
+
+        ['ms', 'xo', 'bingo'].forEach((gName) => {
+          document.getElementById(`view-${gName}`).classList.toggle('hidden', !(step === 'play' && cur === gName));
+          document.getElementById(`mode-choices-${gName}`).classList.toggle('hidden', cur !== gName);
+        });
+
+        const titles = { ms: 'مود كاسحة الألغام 7×7', xo: 'مود إكس أو XO', bingo: 'مود بينغو 5×5' };
+        const tEl = document.getElementById('mode-step-title');
+        if (tEl) tEl.textContent = titles[cur] || 'اختر المود';
+      }
+
+      function goStep(targetStep) {
+        if (!['game', 'mode', 'play'].includes(targetStep)) return;
+        step = targetStep;
+        if (step !== 'play') {
+          MS.stopClock();
+          XO.clearBotTimer();
+          BINGO.clearBotTimer();
+        }
+        syncStepVisibility();
+        if (step === 'play') {
+          go(cur, true);
+        }
+      }
+
+      function pickGame(gameName) {
+        if (!['ms', 'xo', 'bingo'].includes(gameName)) return;
+        cur = gameName;
+        const spec = BACKDROPS[cur] || BACKDROPS.ms;
+        document.getElementById('bg-layer').className = `bg-layer ${spec.cls}`;
+        document.getElementById('bg-svg').innerHTML = spec.svg;
+        step = 'mode';
+        syncStepVisibility();
+        if (Net.getInfo().active) {
+          Net.send('system', 'go_game', { game: cur, step: 'mode' });
+        }
+      }
+
+      function pickMode(gameName, chosenMode) {
+        cur = gameName;
+        step = 'play';
+        if (gameName === 'ms') {
+          MS.setMode(chosenMode);
+        } else if (gameName === 'xo') {
+          if (chosenMode === 'online' && !Net.getInfo().active) {
+            Net.open('create');
+          }
+          XO.setMode(chosenMode);
+        } else if (gameName === 'bingo') {
+          if (chosenMode === 'online' && !Net.getInfo().active) {
+            Net.open('create');
+          }
+          BINGO.setMode(chosenMode);
+        }
+        go(gameName, false);
+      }
+
       Net.setListener((pkt) => {
         if (!pkt || !pkt.type) return;
 
@@ -2844,16 +3038,28 @@
         }
 
         if (pkt.gameType === 'ms' || pkt.type.startsWith('ms_')) {
+          step = 'play';
           if (cur !== 'ms') go('ms', true);
+          else syncStepVisibility();
           MS.onPkt(pkt);
         } else if (pkt.gameType === 'xo' || pkt.type.startsWith('xo_')) {
+          step = 'play';
           if (cur !== 'xo') go('xo', true);
+          else syncStepVisibility();
           XO.onPkt(pkt);
         } else if (pkt.gameType === 'bingo' || pkt.type.startsWith('bingo_')) {
+          step = 'play';
           if (cur !== 'bingo') go('bingo', true);
+          else syncStepVisibility();
           BINGO.onPkt(pkt);
-        } else if (pkt.type === 'go_game' && pkt.game && pkt.game !== cur) {
-          go(pkt.game, true);
+        } else if (pkt.type === 'go_game' && pkt.game) {
+          cur = pkt.game;
+          if (pkt.step === 'mode') {
+            step = 'mode';
+            syncStepVisibility();
+          } else {
+            go(pkt.game, true);
+          }
         }
       });
 
@@ -2861,22 +3067,23 @@
         MS.stopClock();
         XO.clearBotTimer();
         BINGO.clearBotTimer();
+        if (target === 'hub') {
+          cur = 'ms';
+          step = 'game';
+          syncStepVisibility();
+          return;
+        }
         cur = target;
+        step = 'play';
 
-        const spec = BACKDROPS[target] || BACKDROPS.hub;
+        const spec = BACKDROPS[target] || BACKDROPS.ms;
         document.getElementById('bg-layer').className = `bg-layer ${spec.cls}`;
         document.getElementById('bg-svg').innerHTML = spec.svg;
 
-        document.querySelectorAll('.tab-btn').forEach((btn) => {
-          btn.classList.toggle('active', btn.dataset.tab === target);
-        });
+        syncStepVisibility();
 
-        ['hub', 'ms', 'xo', 'bingo'].forEach((v) => {
-          document.getElementById(`view-${v}`).classList.toggle('hidden', v !== target);
-        });
-
-        if (!remote && Net.getInfo().active && target !== 'hub') {
-          Net.send('system', 'go_game', { game: target });
+        if (!remote && Net.getInfo().active) {
+          Net.send('system', 'go_game', { game: target, step: 'play' });
         }
 
         if (target === 'ms') MS.reset(false);
@@ -2886,11 +3093,27 @@
 
       const current = () => cur;
 
-      return { go, current };
+      return { go, goStep, pickGame, pickMode, current };
     })();
 
     TG.init();
-    App.go('hub');
+    const qParams = TG.getQueryParams ? TG.getQueryParams() : { room: '', game: '', step: '', mode: '' };
+    if (qParams.room) {
+      const codeEl = document.getElementById('net-code');
+      if (codeEl) codeEl.value = qParams.room;
+      Net.joinInstant();
+    }
+    if (qParams.game && ['ms', 'xo', 'bingo'].includes(qParams.game)) {
+      if (qParams.mode) {
+        App.pickMode(qParams.game, qParams.mode);
+      } else if (qParams.step === 'mode') {
+        App.pickGame(qParams.game);
+      } else {
+        App.go(qParams.game);
+      }
+    } else {
+      App.goStep('game');
+    }
   </script>
 </body>
 </html>
