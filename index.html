@@ -813,9 +813,6 @@
   </div>
 
   <script>
-    /* =====================================================================
-       Telegram Mini App SDK Bridge & Identity Resolver
-       ===================================================================== */
     const TG = (() => {
       const wa = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
       const user = wa && wa.initDataUnsafe && wa.initDataUnsafe.user ? wa.initDataUnsafe.user : null;
@@ -896,16 +893,15 @@
     })();
 
     /* =====================================================================
-       OnlineNet: Reliable Supabase REST Room Engine (HTTPS Polling + Events)
+       OnlineNet: Zero-Config Instant Room Sync (ntfy HTTPS + localStorage)
        ===================================================================== */
     const Net = (() => {
-      const SUPABASE_URL = 'https://yjvepbzyofobgkaancjq.supabase.co';
-      const SUPABASE_ANON_KEY = 'sb_publishable_WMBb2K5LlTCh3HNpbGXs4A_WvrLkSR1';
-      const TABLE_ENDPOINT = `${SUPABASE_URL}/rest/v1/game_rooms`;
+      const CHANNEL_NAME = 'arcade_net_v2';
+      const RELAY_BASE = 'https://ntfy.sh';
 
       const senderId = (() => {
         const tgUser = TG.getUser();
-        const key = 'arcade_sender_id_v2';
+        const key = 'arcade_sender_id_v3';
         let id = '';
         try { id = sessionStorage.getItem(key) || ''; } catch (_) {}
         if (!id) {
@@ -919,13 +915,14 @@
       let seqCounter = 0;
       const seenSeq = new Set();
       let pollTimer = null;
+      let hbTimer = null;
       let pollBusy = false;
-      let writeQueue = Promise.resolve();
+      let bc = null;
       let onPacket = null;
 
       let info = {
         active: false,
-        role: null, // 'host' | 'guest'
+        role: null,
         code: '',
         name: TG.getDefaultName(),
         peerId: null,
@@ -933,14 +930,8 @@
         peerConnected: false,
       };
 
-      function headers(prefer = '') {
-        const h = {
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-          'Content-Type': 'application/json',
-        };
-        if (prefer) h.Prefer = prefer;
-        return h;
+      function topicName(code) {
+        return `tg_arcade_room_${String(code || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '')}`;
       }
 
       function randCode() {
@@ -953,6 +944,10 @@
       function log(msg) {
         const el = document.getElementById('net-log');
         if (el) el.textContent = msg;
+      }
+
+      function roomKey(code) {
+        return `arcade_room_local_${code}`;
       }
 
       function paintStatus() {
@@ -998,101 +993,85 @@
         }
       }
 
-      async function fetchRoom(code) {
-        const url = `${TABLE_ENDPOINT}?room_code=eq.${encodeURIComponent(code)}&select=*`;
-        const res = await fetch(url, { method: 'GET', headers: headers() });
-        if (!res.ok) {
-          const txt = await res.text().catch(() => '');
-          throw new Error(`HTTP ${res.status}: ${txt}`);
-        }
-        const rows = await res.json();
-        return Array.isArray(rows) && rows.length ? rows[0] : null;
-      }
+      function handleIncoming(pkt) {
+        if (!pkt || !info.active) return;
+        const pktRoom = String(pkt.roomId || pkt.code || '').toUpperCase();
+        if (pktRoom !== info.code) return;
+        if (!pkt.senderId || pkt.senderId === senderId) return;
 
-      async function upsertRoom(payload) {
-        const url = `${TABLE_ENDPOINT}?on_conflict=room_code`;
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: headers('resolution=merge-duplicates,return=representation'),
-          body: JSON.stringify(payload),
-        });
-        if (!res.ok) {
-          const txt = await res.text().catch(() => '');
-          throw new Error(`HTTP ${res.status}: ${txt}`);
-        }
-        const rows = await res.json();
-        return Array.isArray(rows) && rows.length ? rows[0] : null;
-      }
-
-      async function patchRoom(code, patch) {
-        const url = `${TABLE_ENDPOINT}?room_code=eq.${encodeURIComponent(code)}`;
-        const res = await fetch(url, {
-          method: 'PATCH',
-          headers: headers('return=representation'),
-          body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }),
-        });
-        if (!res.ok) {
-          const txt = await res.text().catch(() => '');
-          throw new Error(`HTTP ${res.status}: ${txt}`);
-        }
-        const rows = await res.json();
-        return Array.isArray(rows) && rows.length ? rows[0] : null;
-      }
-
-      function processRoomRow(row) {
-        if (!row || !info.active || row.room_code !== info.code) return;
-
-        if (info.role === 'host' && row.guest_id && row.guest_id !== senderId) {
-          markPeerPresent(row.guest_id, row.guest_name || 'الضيف');
-        } else if (info.role === 'guest' && row.host_id && row.host_id !== senderId) {
-          markPeerPresent(row.host_id, row.host_name || 'المضيف');
-        }
-
-        const events = Array.isArray(row.events) ? row.events : [];
-        for (const pkt of events) {
-          if (!pkt || !pkt.senderId || pkt.senderId === senderId) continue;
+        if (typeof pkt.seq === 'number') {
           const dedupKey = `${pkt.senderId}:${pkt.seq}`;
-          if (seenSeq.has(dedupKey)) continue;
+          if (seenSeq.has(dedupKey)) return;
           seenSeq.add(dedupKey);
+        }
 
-          if (pkt.type === 'leave') {
-            if (pkt.senderId === info.peerId) {
-              info.peerConnected = false;
-              paintStatus();
-              if (typeof onPacket === 'function') {
-                onPacket({ type: 'peer_left', gameType: 'system', senderId: pkt.senderId });
-              }
+        if (pkt.type === 'room_create') {
+          if (info.role === 'guest') {
+            markPeerPresent(pkt.senderId, pkt.name || 'المضيف');
+            send('system', 'room_join', { name: info.name, game: App.current() });
+          }
+          return;
+        }
+
+        if (pkt.type === 'room_join' || pkt.type === 'hello' || pkt.type === 'hb') {
+          markPeerPresent(pkt.senderId, pkt.name || (info.role === 'host' ? 'الضيف' : 'المضيف'));
+          if (pkt.type === 'room_join') {
+            send('system', 'hello', { name: info.name, game: App.current() });
+          }
+          return;
+        }
+
+        if (pkt.type === 'leave') {
+          if (pkt.senderId === info.peerId) {
+            info.peerConnected = false;
+            paintStatus();
+            if (typeof onPacket === 'function') {
+              onPacket({ type: 'peer_left', gameType: 'system', senderId: pkt.senderId });
             }
-            continue;
           }
+          return;
+        }
 
-          markPeerPresent(pkt.senderId, pkt.name || info.peerName);
-          if (typeof onPacket === 'function') {
-            onPacket(pkt);
-          }
+        markPeerPresent(pkt.senderId, pkt.name || info.peerName);
+        if (typeof onPacket === 'function') {
+          onPacket(pkt);
         }
       }
 
-      function startPolling() {
-        stopPolling();
-        pollTimer = setInterval(async () => {
-          if (!info.active || pollBusy) return;
-          pollBusy = true;
-          try {
-            const row = await fetchRoom(info.code);
-            if (row) processRoomRow(row);
-          } catch (_) {
-            // Silent retry on next tick
-          } finally {
-            pollBusy = false;
-          }
-        }, 700);
+      function publishRelay(code, pkt) {
+        const topic = topicName(code);
+        fetch(`${RELAY_BASE}/${encodeURIComponent(topic)}`, {
+          method: 'POST',
+          body: JSON.stringify(pkt),
+        }).catch(() => {});
       }
 
-      function stopPolling() {
-        clearInterval(pollTimer);
-        pollTimer = null;
-        pollBusy = false;
+      async function fetchRelay(code) {
+        const topic = topicName(code);
+        const url = `${RELAY_BASE}/${encodeURIComponent(topic)}/json?poll=1&since=3m`;
+        const res = await fetch(url, { method: 'GET', cache: 'no-store' });
+        if (!res.ok) return;
+        const text = await res.text();
+        if (!text.trim()) return;
+        const lines = text.trim().split('\n');
+        for (const line of lines) {
+          try {
+            const env = JSON.parse(line);
+            if (env && env.event === 'message' && typeof env.message === 'string') {
+              const pkt = JSON.parse(env.message);
+              handleIncoming(pkt);
+            }
+          } catch (_) {}
+        }
+      }
+
+      function onStorageEvent(ev) {
+        if (!info.active || !ev.newValue) return;
+        if (ev.key !== roomKey(info.code)) return;
+        try {
+          const pkt = JSON.parse(ev.newValue);
+          handleIncoming(pkt);
+        } catch (_) {}
       }
 
       function send(gameType, type, data = {}) {
@@ -1112,86 +1091,92 @@
         };
         seenSeq.add(`${pkt.senderId}:${pkt.seq}`);
 
-        const targetCode = info.code;
-        writeQueue = writeQueue.then(async () => {
-          if (!info.active || info.code !== targetCode) return;
-          const row = await fetchRoom(targetCode);
-          const prevEvents = row && Array.isArray(row.events) ? row.events : [];
-          const nextEvents = [...prevEvents.slice(-59), pkt];
-          const patch = { events: nextEvents };
-          if (info.role === 'host') {
-            patch.host_id = senderId;
-            patch.host_name = info.name;
-          } else {
-            patch.guest_id = senderId;
-            patch.guest_name = info.name;
-          }
-          await patchRoom(targetCode, patch);
-        }).catch(() => {});
-
+        publishRelay(info.code, pkt);
+        if (bc) {
+          try { bc.postMessage(pkt); } catch (_) {}
+        }
+        try {
+          localStorage.setItem(roomKey(info.code), JSON.stringify(pkt));
+        } catch (_) {}
         return pkt;
       }
 
-      async function createRoom() {
+      function startSync(code) {
+        stopSync();
+        if ('BroadcastChannel' in window) {
+          bc = new BroadcastChannel(CHANNEL_NAME);
+          bc.onmessage = (ev) => handleIncoming(ev.data);
+        }
+        window.addEventListener('storage', onStorageEvent);
+
+        pollTimer = setInterval(async () => {
+          if (!info.active || pollBusy) return;
+          pollBusy = true;
+          try {
+            await fetchRelay(code);
+          } catch (_) {}
+          finally {
+            pollBusy = false;
+          }
+        }, 800);
+
+        hbTimer = setInterval(() => {
+          if (!info.active) return;
+          send('system', 'hb', { name: info.name, game: App.current() });
+        }, 2500);
+      }
+
+      function stopSync() {
+        clearInterval(pollTimer);
+        clearInterval(hbTimer);
+        pollTimer = null;
+        hbTimer = null;
+        pollBusy = false;
+        if (bc) {
+          try { bc.close(); } catch (_) {}
+          bc = null;
+        }
+        window.removeEventListener('storage', onStorageEvent);
+      }
+
+      function createRoom() {
         const name = document.getElementById('net-name').value.trim() || TG.getDefaultName();
         const code = (document.getElementById('net-code').value.trim().toUpperCase() || randCode()).slice(0, 10);
         document.getElementById('net-code').value = code;
 
-        const btn = document.getElementById('btn-do-create');
-        if (btn) btn.disabled = true;
-        log('⏳ جاري إنشاء الغرفة على السيرفر...');
+        seenSeq.clear();
+        seqCounter = 0;
+        info = {
+          active: true,
+          role: 'host',
+          code,
+          name,
+          peerId: null,
+          peerName: 'اللاعب 2',
+          peerConnected: false,
+        };
 
-        try {
-          stopPolling();
-          seenSeq.clear();
-          seqCounter = 0;
+        paintStatus();
+        startSync(code);
+        send('system', 'room_create', { name, game: App.current() });
 
-          await upsertRoom({
-            room_code: code,
-            host_id: senderId,
-            host_name: name,
-            guest_id: null,
-            guest_name: null,
-            game_type: App.current(),
-            events: [],
-            updated_at: new Date().toISOString(),
-          });
-
-          info = {
-            active: true,
-            role: 'host',
-            code,
-            name,
-            peerId: null,
-            peerName: 'اللاعب 2',
-            peerConnected: false,
-          };
-
-          paintStatus();
-          startPolling();
-
-          const badge = document.getElementById('net-room-badge');
-          const disp = document.getElementById('net-room-code-display');
-          if (badge && disp) {
-            badge.classList.remove('hidden');
-            disp.textContent = code;
-          }
-          try {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(code).catch(() => {});
-            }
-          } catch (_) {}
-
-          log(`✅ الغرفة [${code}] شغّالة وجاهزة.`);
-          if (typeof onPacket === 'function') {
-            onPacket({ type: 'room_ready', gameType: 'system', code });
-          }
-          close();
-        } catch (err) {
-          log(`❌ تعذر إنشاء الغرفة. تأكد من تنفيذ جدول game_rooms في Supabase.`);
-        } finally {
-          if (btn) btn.disabled = false;
+        const badge = document.getElementById('net-room-badge');
+        const disp = document.getElementById('net-room-code-display');
+        if (badge && disp) {
+          badge.classList.remove('hidden');
+          disp.textContent = code;
         }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code).catch(() => {});
+          }
+        } catch (_) {}
+
+        log(`✅ الغرفة [${code}] جاهزة.`);
+        if (typeof onPacket === 'function') {
+          onPacket({ type: 'room_ready', gameType: 'system', code });
+        }
+        close();
       }
 
       async function joinInstant() {
@@ -1202,86 +1187,35 @@
           return;
         }
 
-        const btn = document.getElementById('btn-do-join');
-        if (btn) btn.disabled = true;
-        log(`⏳ جاري الاتصال بالغرفة [${code}]...`);
+        seenSeq.clear();
+        seqCounter = 0;
+        info = {
+          active: true,
+          role: 'guest',
+          code,
+          name,
+          peerId: null,
+          peerName: 'المضيف',
+          peerConnected: false,
+        };
 
-        try {
-          stopPolling();
-          seenSeq.clear();
-          seqCounter = 0;
+        paintStatus();
+        startSync(code);
+        send('system', 'room_join', { name, game: App.current() });
+        try { await fetchRelay(code); } catch (_) {}
 
-          let row = await fetchRoom(code);
-          if (!row) {
-            // If room link came from bot before host opened it, create it as host seamlessly
-            row = await upsertRoom({
-              room_code: code,
-              host_id: senderId,
-              host_name: name,
-              guest_id: null,
-              guest_name: null,
-              game_type: App.current(),
-              events: [],
-              updated_at: new Date().toISOString(),
-            });
-
-            info = {
-              active: true,
-              role: 'host',
-              code,
-              name,
-              peerId: null,
-              peerName: 'اللاعب 2',
-              peerConnected: false,
-            };
-            paintStatus();
-            startPolling();
-            log(`✅ تم فتح الغرفة [${code}] وبانتظار اللاعب الثاني.`);
-            close();
-            return;
-          }
-
-          const isSameHost = row.host_id === senderId;
-          const assignedRole = isSameHost ? 'host' : 'guest';
-
-          if (!isSameHost) {
-            row = await patchRoom(code, {
-              guest_id: senderId,
-              guest_name: name,
-            });
-          }
-
-          info = {
-            active: true,
-            role: assignedRole,
-            code,
-            name,
-            peerId: assignedRole === 'guest' ? row.host_id : row.guest_id,
-            peerName: assignedRole === 'guest' ? (row.host_name || 'المضيف') : (row.guest_name || 'الضيف'),
-            peerConnected: false,
-          };
-
-          paintStatus();
-          processRoomRow(row);
-          startPolling();
-
-          log(`✅ تم الانضمام إلى الغرفة [${code}].`);
-          if (typeof onPacket === 'function') {
-            onPacket({ type: 'room_joined', gameType: 'system', code });
-          }
-          close();
-        } catch (err) {
-          log(`❌ فشل الدخول للغرفة [${code}]. تأكد من إعداد جدول Supabase.`);
-        } finally {
-          if (btn) btn.disabled = false;
+        log(`✅ تم الانضمام إلى الغرفة [${code}].`);
+        if (typeof onPacket === 'function') {
+          onPacket({ type: 'room_joined', gameType: 'system', code });
         }
+        close();
       }
 
       function leave() {
         if (info.active) {
           send('system', 'leave', { name: info.name });
         }
-        stopPolling();
+        stopSync();
         info = {
           active: false,
           role: null,
@@ -1327,13 +1261,8 @@
         log(`📋 تم نسخ الرمز [${val}].`);
       }
 
-      function getInfo() {
-        return { ...info };
-      }
-
-      function setListener(fn) {
-        onPacket = fn;
-      }
+      function getInfo() { return { ...info }; }
+      function setListener(fn) { onPacket = fn; }
 
       return {
         open, close, createRoom, joinInstant,
@@ -1341,9 +1270,6 @@
       };
     })();
 
-    /* =====================================================================
-       1. Minesweeper 7x7
-       ===================================================================== */
     const MS = (() => {
       const R = 7, C = 7;
       const PRESETS = {
@@ -1938,9 +1864,6 @@
       return { reset, setMode, setDiff, toggleSoloFlag, toggleDuelFlag, stopClock, onPkt };
     })();
 
-    /* =====================================================================
-       2. XO 3x3
-       ===================================================================== */
     const XO = (() => {
       const WINS = [
         [0,1,2],[3,4,5],[6,7,8],
@@ -2263,9 +2186,6 @@
       return { reset, setMode, setDiff, forfeit, clearBotTimer, onPkt };
     })();
 
-    /* =====================================================================
-       3. Bingo 5x5
-       ===================================================================== */
     const BINGO = (() => {
       let mode = 'bot';
       let diff = 'medium';
@@ -2655,9 +2575,6 @@
       return { reset, setMode, setDiff, shuffle, ready, drawNumber, claim, clearBotTimer, onPkt };
     })();
 
-    /* =====================================================================
-       Top-Level Router
-       ===================================================================== */
     const App = (() => {
       let cur = 'ms';
       let step = 'game';
