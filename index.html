@@ -1448,7 +1448,7 @@
         bindSameBrowserSync(code);
         paintStatus();
         send('system', 'room_join', { name, game: App.current() });
-        log(`✅ دخلت الغرفة [${code}].`);
+        log(`✅ دخلت الغرفة [${code}].`); paintStatus();
         if (typeof onPacket === 'function') {
           onPacket({ type: 'room_joined', gameType: 'system', code });
         }
@@ -3024,6 +3024,9 @@
           }
           BINGO.setMode(chosenMode);
         }
+        if (Net.getInfo().active) {
+          Net.send('system', 'go_mode', { game: gameName, mode: chosenMode });
+        }
         go(gameName, false);
       }
 
@@ -3060,6 +3063,13 @@
           } else {
             go(pkt.game, true);
           }
+        } else if (pkt.type === 'go_mode' && pkt.game && pkt.mode) {
+          cur = pkt.game;
+          step = 'play';
+          if (pkt.game === 'ms') MS.setMode(pkt.mode);
+          else if (pkt.game === 'xo') XO.setMode(pkt.mode);
+          else if (pkt.game === 'bingo') BINGO.setMode(pkt.mode);
+          go(pkt.game, true);
         }
       });
 
