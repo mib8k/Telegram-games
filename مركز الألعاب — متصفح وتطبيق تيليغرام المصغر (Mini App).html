@@ -1,0 +1,2896 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>مركز الألعاب — كاسحة الألغام وXO وبينغو</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    /* =====================================================================
+       1. Reset & Mobile-First Tokens (Dark Slate + Telegram Theme Sync)
+       ===================================================================== */
+    :root {
+      color-scheme: dark;
+      --bg-base: #090d16;
+      --bg-card: rgba(15, 23, 42, 0.94);
+      --bg-elevated: #1b263b;
+      --bg-input: #070b13;
+      --border: rgba(148, 163, 184, 0.18);
+      --border-strong: rgba(148, 163, 184, 0.34);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --sky: #38bdf8;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --orange: #fb923c;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      background-color: var(--bg-base);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Kufi Arabic", Tahoma, Arial, sans-serif;
+      line-height: 1.45;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =====================================================================
+       2. Per-Game Restrained Dark-Slate Backdrops
+       ===================================================================== */
+    .bg-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      background-color: var(--bg-base);
+    }
+
+    .bg-layer::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 15%, transparent 30%, rgba(5, 8, 15, 0.78) 100%);
+    }
+
+    .bg-layer svg {
+      width: 100%;
+      height: 100%;
+      opacity: 0.06;
+    }
+
+    .theme-hub {
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    /* Minesweeper: tactical contour + minefield grid */
+    .theme-ms {
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.065) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.065) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* XO: clean geometric X/O cross-grid */
+    .theme-xo {
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+
+    /* Bingo: subtle ticket / number-matrix dots */
+    .theme-bingo {
+      background-image:
+        radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+        linear-gradient(to right, rgba(148, 163, 184, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
+      background-size: 20px 20px, 40px 40px, 40px 40px;
+    }
+
+    /* =====================================================================
+       3. Bounded Mobile-First Layout (max-width: 440px)
+       ===================================================================== */
+    .wrap {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+      padding: 10px 10px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .card {
+      width: 100%;
+      min-width: 0;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .row-flex {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .row-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 34px;
+      padding: 5px 9px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-elevated);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+      max-width: 100%;
+      transition: transform 90ms ease, background-color 120ms ease, border-color 120ms ease;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-sky {
+      background-color: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+
+    .btn-emerald {
+      background-color: rgba(52, 211, 153, 0.16);
+      border-color: rgba(52, 211, 153, 0.45);
+      color: #a7f3d0;
+    }
+
+    .btn-amber {
+      background-color: rgba(251, 191, 36, 0.16);
+      border-color: rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+    }
+
+    .btn-rose {
+      background-color: rgba(251, 113, 133, 0.16);
+      border-color: rgba(251, 113, 133, 0.45);
+      color: #fecdd3;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 0.69rem;
+      font-weight: 700;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pill.ok {
+      color: var(--emerald);
+      border-color: rgba(52, 211, 153, 0.42);
+    }
+
+    .pill.wait {
+      color: var(--amber);
+      border-color: rgba(251, 191, 36, 0.42);
+    }
+
+    .pill.tg {
+      color: var(--sky);
+      border-color: rgba(56, 189, 248, 0.42);
+      background-color: rgba(56, 189, 248, 0.1);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: currentColor;
+      flex-shrink: 0;
+    }
+
+    .notice {
+      width: 100%;
+      border-radius: 11px;
+      padding: 8px 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background-color: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      color: #e0f2fe;
+      text-align: center;
+      word-break: break-word;
+    }
+
+    .notice.win {
+      background-color: rgba(52, 211, 153, 0.14);
+      border-color: rgba(52, 211, 153, 0.42);
+      color: #d1fae5;
+    }
+
+    .notice.lose {
+      background-color: rgba(251, 113, 133, 0.14);
+      border-color: rgba(251, 113, 133, 0.42);
+      color: #ffe4e6;
+    }
+
+    /* =====================================================================
+       4. Game Tabs & Stats
+       ===================================================================== */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 5px;
+      width: 100%;
+    }
+
+    .tab-btn {
+      min-height: 36px;
+      padding: 5px 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-card);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.69rem;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tab-btn.active {
+      background-color: var(--bg-elevated);
+      border-color: var(--sky);
+      color: #ffffff;
+    }
+
+    .stats-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 5px;
+      width: 100%;
+    }
+
+    .stats-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      width: 100%;
+    }
+
+    .stat-box {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 4px;
+      text-align: center;
+      min-width: 0;
+    }
+
+    .stat-lbl {
+      font-size: 0.64rem;
+      color: var(--muted);
+    }
+
+    .stat-val {
+      font-size: 0.8rem;
+      font-weight: 800;
+    }
+
+    /* =====================================================================
+       5. Minesweeper 7x7 Grid
+       ===================================================================== */
+    .ms-grid {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      aspect-ratio: 1 / 1;
+      gap: 4px;
+      width: 100%;
+      pointer-events: auto;
+    }
+
+    .ms-cell {
+      position: relative;
+      z-index: 2;
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      min-width: 0;
+      min-height: 36px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: linear-gradient(155deg, #21304a, #141d2e);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      cursor: pointer;
+      user-select: none;
+      pointer-events: auto;
+      touch-action: manipulation;
+    }
+
+    .ms-cell.open {
+      background: #0c1220;
+      border-color: rgba(148, 163, 184, 0.14);
+      cursor: default;
+    }
+
+    .ms-cell.boom {
+      background: rgba(251, 113, 133, 0.3);
+      border-color: var(--rose);
+    }
+
+    .duel-stack {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+
+    /* =====================================================================
+       6. XO 3x3 Square Grid
+       ===================================================================== */
+    .xo-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+    }
+
+    .xo-cell {
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      min-width: 0;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: linear-gradient(155deg, #1d2b45, #121b2d);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 1.8rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .xo-cell.win {
+      background: rgba(52, 211, 153, 0.22);
+      border-color: var(--emerald);
+    }
+
+    /* =====================================================================
+       7. Bingo 5x5 Square Grid & Drawn Pool
+       ===================================================================== */
+    .bingo-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 5px;
+      width: 100%;
+    }
+
+    .bingo-cell {
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      min-width: 0;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: linear-gradient(155deg, #1d2b45, #121b2d);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .bingo-cell.sel {
+      border-color: var(--amber);
+      background: rgba(251, 191, 36, 0.22);
+      color: #fde68a;
+    }
+
+    .bingo-cell.marked {
+      border-color: rgba(52, 211, 153, 0.48);
+      background: rgba(52, 211, 153, 0.16);
+      color: #a7f3d0;
+    }
+
+    .pool-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      min-height: 24px;
+      align-items: center;
+    }
+
+    .pool-chip {
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+    }
+
+    .pool-chip.latest {
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    /* =====================================================================
+       8. Online Modal
+       ===================================================================== */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background-color: rgba(4, 7, 13, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 420px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background-color: #101828;
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .field {
+      width: 100%;
+      min-height: 36px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-input);
+      color: var(--text);
+      padding: 6px 8px;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    .code-area {
+      width: 100%;
+      min-height: 54px;
+      max-height: 105px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-input);
+      color: #e2e8f0;
+      padding: 6px 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.66rem;
+      direction: ltr;
+      text-align: left;
+      resize: vertical;
+    }
+  </style>
+</head>
+<body>
+  <!-- Dynamic Per-Game Backdrop -->
+  <div id="bg-layer" class="bg-layer theme-hub" aria-hidden="true">
+    <svg id="bg-svg" viewBox="0 0 800 1200" preserveAspectRatio="xMidYMid slice" fill="none"></svg>
+  </div>
+
+  <div class="wrap">
+    <!-- Top Header, Telegram Mini App Identity & Online Room Status -->
+    <header class="card">
+      <div class="row-flex" style="margin-bottom:8px;">
+        <div class="row-flex" style="justify-content:flex-start;gap:8px;min-width:0;">
+          <span style="font-size:1.15rem;flex-shrink:0;">🎮</span>
+          <div style="min-width:0;">
+            <div class="row-wrap" style="gap:5px;">
+              <h1 style="margin:0;font-size:0.94rem;font-weight:800;color:#fff;">مركز الألعاب</h1>
+              <span id="tg-badge" class="pill">🌐 متصفح</span>
+            </div>
+            <p id="player-sub" style="margin:0;font-size:0.66rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              كاسحة الألغام 7×7 • إكس أو XO • بينغو 5×5
+            </p>
+          </div>
+        </div>
+        <button type="button" class="btn" onclick="App.go('hub')">🏠 الرئيسية</button>
+      </div>
+
+      <div class="row-flex" style="padding-top:8px;border-top:1px solid var(--border);">
+        <span id="net-pill" class="pill">
+          <span class="dot"></span>
+          <span id="net-label">محلي</span>
+        </span>
+        <div class="row-wrap">
+          <button type="button" class="btn btn-sky" onclick="Net.open('create')">➕ غرفة</button>
+          <button type="button" class="btn btn-amber" onclick="Net.open('join')">🔗 انضمام</button>
+          <button type="button" id="btn-leave" class="btn btn-rose hidden" onclick="Net.leave()">✖ خروج</button>
+        </div>
+      </div>
+
+      <div id="net-peer-bar" class="hidden" style="margin-top:6px;font-size:0.7rem;color:var(--emerald);font-weight:700;"></div>
+    </header>
+
+    <!-- Single-Row Game Navigation -->
+    <nav class="tabs" aria-label="الألعاب">
+      <button type="button" class="tab-btn active" data-tab="hub" onclick="App.go('hub')">✨ الكل</button>
+      <button type="button" class="tab-btn" data-tab="ms" onclick="App.go('ms')">💣 ألغام 7×7</button>
+      <button type="button" class="tab-btn" data-tab="xo" onclick="App.go('xo')">❌⭕ XO</button>
+      <button type="button" class="tab-btn" data-tab="bingo" onclick="App.go('bingo')">🎲 بينغو</button>
+    </nav>
+
+    <!-- =================================================================== -->
+    <!-- HUB VIEW                                                            -->
+    <!-- =================================================================== -->
+    <main id="view-hub" style="display:flex;flex-direction:column;gap:8px;">
+      <div class="card" style="display:flex;flex-direction:column;gap:6px;">
+        <div class="row-flex">
+          <strong style="font-size:0.88rem;">💣 كاسحة الألغام 7×7</strong>
+          <span class="pill">فردي + منافسة ⏳</span>
+        </div>
+        <p style="margin:0;font-size:0.72rem;color:var(--muted);">
+          لعب فردي بـ 3 مستويات أو منافسة ⏳ أونلاين بين لاعبين بنفس توزيع الألغام والعداد المستقل.
+        </p>
+        <button type="button" class="btn btn-sky" style="width:100%;" onclick="App.go('ms')">فتح كاسحة الألغام</button>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:6px;">
+        <div class="row-flex">
+          <strong style="font-size:0.88rem;">❌⭕ إكس أو (XO 3×3)</strong>
+          <span class="pill">بوت + أونلاين</span>
+        </div>
+        <p style="margin:0;font-size:0.72rem;color:var(--muted);">
+          العب ضد البوت (سهل / متوسط / صعب) أو أونلاين فوري بين لاعبين (❌ ضد ⭕).
+        </p>
+        <button type="button" class="btn btn-emerald" style="width:100%;" onclick="App.go('xo')">فتح إكس أو XO</button>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:6px;">
+        <div class="row-flex">
+          <strong style="font-size:0.88rem;">🎲 بينغو (5×5)</strong>
+          <span class="pill">بوت + أونلاين</span>
+        </div>
+        <p style="margin:0;font-size:0.72rem;color:var(--muted);">
+          مسبح أرقام مشترك وتأشير مستقل على شبكة 5×5 ضد البوت أو خصم حقيقي أونلاين.
+        </p>
+        <button type="button" class="btn btn-amber" style="width:100%;" onclick="App.go('bingo')">فتح بينغو 5×5</button>
+      </div>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- 1. MINESWEEPER 7x7                                                  -->
+    <!-- =================================================================== -->
+    <section id="view-ms" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+      <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="row-flex">
+          <div class="row-wrap">
+            <button type="button" id="ms-m-solo" class="btn btn-sky" onclick="MS.setMode('solo')">👤 فردي</button>
+            <button type="button" id="ms-m-duel" class="btn" onclick="MS.setMode('duel')">منافسة ⏳</button>
+          </div>
+          <button type="button" class="btn btn-emerald" onclick="MS.reset(true)">🔄 إعادة</button>
+        </div>
+
+        <div class="row-wrap">
+          <button type="button" id="ms-d-easy" class="btn" onclick="MS.setDiff('easy')">🟢 7 ألغام</button>
+          <button type="button" id="ms-d-medium" class="btn btn-amber" onclick="MS.setDiff('medium')">🟡 11 لغم</button>
+          <button type="button" id="ms-d-hard" class="btn" onclick="MS.setDiff('hard')">🔴 15 لغم</button>
+        </div>
+      </div>
+
+      <div id="ms-notice" class="notice"></div>
+
+      <!-- Solo -->
+      <div id="ms-solo-box" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="card stats-4">
+          <div class="stat-box">
+            <div class="stat-lbl">الوقت ⏳</div>
+            <div id="ms-s-time" class="stat-val num" style="color:var(--amber);">0.0ث</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">الألغام</div>
+            <div id="ms-s-mines" class="stat-val num" style="color:var(--rose);">11</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">أعلام 🚩</div>
+            <div id="ms-s-flags" class="stat-val num" style="color:var(--orange);">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">الآمن</div>
+            <div id="ms-s-safe" class="stat-val num" style="color:var(--emerald);">0/38</div>
+          </div>
+        </div>
+
+        <button type="button" id="ms-s-flagbtn" class="btn btn-sky" style="width:100%;" onclick="MS.toggleSoloFlag()">
+          ⛏ وضع الفتح (مفعّل)
+        </button>
+
+        <div class="card">
+          <div id="ms-s-grid" class="ms-grid"></div>
+        </div>
+      </div>
+
+      <!-- Duel (منافسة ⏳) -->
+      <div id="ms-duel-box" class="hidden duel-stack">
+        <div class="card row-flex">
+          <span style="font-size:0.76rem;font-weight:800;color:var(--amber);">منافسة ⏳ • نفس الألغام</span>
+          <span class="pill wait num">⏳ <span id="ms-d-time">0.0ث</span></span>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="row-flex">
+            <div style="min-width:0;">
+              <div id="ms-d-name-0" style="font-size:0.8rem;font-weight:800;color:var(--sky);">اللاعب 1</div>
+              <div id="ms-d-meta-0" class="num" style="font-size:0.68rem;color:var(--muted);"></div>
+            </div>
+            <div class="row-wrap">
+              <span id="ms-d-badge-0" class="pill">نشط</span>
+              <button type="button" id="ms-d-flag-0" class="btn btn-sky" onclick="MS.toggleDuelFlag(0)">⛏ فتح</button>
+            </div>
+          </div>
+          <div id="ms-d-grid-0" class="ms-grid"></div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="row-flex">
+            <div style="min-width:0;">
+              <div id="ms-d-name-1" style="font-size:0.8rem;font-weight:800;color:var(--amber);">اللاعب 2</div>
+              <div id="ms-d-meta-1" class="num" style="font-size:0.68rem;color:var(--muted);"></div>
+            </div>
+            <div class="row-wrap">
+              <span id="ms-d-badge-1" class="pill">نشط</span>
+              <button type="button" id="ms-d-flag-1" class="btn btn-sky" onclick="MS.toggleDuelFlag(1)">⛏ فتح</button>
+            </div>
+          </div>
+          <div id="ms-d-grid-1" class="ms-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 2. XO 3x3                                                           -->
+    <!-- =================================================================== -->
+    <section id="view-xo" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+      <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="row-flex">
+          <strong style="font-size:0.86rem;">❌⭕ إكس أو (3×3)</strong>
+          <div class="row-wrap">
+            <button type="button" id="xo-m-bot" class="btn btn-sky" onclick="XO.setMode('bot')">🤖 بوت</button>
+            <button type="button" id="xo-m-online" class="btn" onclick="XO.setMode('online')">🌐 أونلاين</button>
+          </div>
+        </div>
+
+        <div id="xo-bot-row" class="row-wrap">
+          <span style="font-size:0.68rem;color:var(--muted);">مستوى البوت:</span>
+          <button type="button" id="xo-d-easy" class="btn" onclick="XO.setDiff('easy')">🟢 سهل</button>
+          <button type="button" id="xo-d-medium" class="btn btn-amber" onclick="XO.setDiff('medium')">🟡 متوسط</button>
+          <button type="button" id="xo-d-hard" class="btn" onclick="XO.setDiff('hard')">🔴 صعب</button>
+        </div>
+      </div>
+
+      <div id="xo-notice" class="notice"></div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+        <div id="xo-grid" class="xo-grid"></div>
+        <div class="row-flex" style="justify-content:center;gap:8px;">
+          <button type="button" class="btn btn-emerald" style="flex:1;" onclick="XO.reset(true)">🔄 جولة جديدة</button>
+          <button type="button" class="btn btn-rose" style="flex:1;" onclick="XO.forfeit(false)">🏳️ انسحاب</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 3. BINGO 5x5                                                        -->
+    <!-- =================================================================== -->
+    <section id="view-bingo" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+      <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="row-flex">
+          <strong style="font-size:0.86rem;">🎲 بينغو (5×5)</strong>
+          <div class="row-wrap">
+            <button type="button" id="b-m-bot" class="btn btn-sky" onclick="BINGO.setMode('bot')">🤖 بوت</button>
+            <button type="button" id="b-m-online" class="btn" onclick="BINGO.setMode('online')">🌐 أونلاين</button>
+            <button type="button" class="btn" onclick="BINGO.reset(true)">🔄 جديدة</button>
+          </div>
+        </div>
+
+        <div id="b-bot-row" class="row-wrap">
+          <span style="font-size:0.68rem;color:var(--muted);">مستوى البوت:</span>
+          <button type="button" id="b-d-easy" class="btn" onclick="BINGO.setDiff('easy')">🟢 سهل</button>
+          <button type="button" id="b-d-medium" class="btn btn-amber" onclick="BINGO.setDiff('medium')">🟡 متوسط</button>
+          <button type="button" id="b-d-hard" class="btn" onclick="BINGO.setDiff('hard')">🔴 صعب</button>
+        </div>
+      </div>
+
+      <div class="card stats-2">
+        <div class="stat-box">
+          <div class="stat-lbl">خطوطك</div>
+          <div id="b-my-lines" class="stat-val num" style="color:var(--emerald);">0 / 5</div>
+        </div>
+        <div class="stat-box">
+          <div id="b-opp-lbl" class="stat-lbl">خطوط البوت</div>
+          <div id="b-opp-lines" class="stat-val num" style="color:var(--amber);">0 / 5</div>
+        </div>
+      </div>
+
+      <div id="b-notice" class="notice"></div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="row-flex">
+          <span style="font-size:0.7rem;font-weight:700;color:var(--muted);">الأرقام المسحوبة:</span>
+          <span id="b-drawn-cnt" class="num" style="font-size:0.7rem;font-weight:800;color:var(--amber);">0/25</span>
+        </div>
+        <div id="b-pool" class="pool-strip"></div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+        <div id="b-grid" class="bingo-grid"></div>
+
+        <div id="b-setup-bar" class="row-flex">
+          <button type="button" class="btn btn-sky" style="flex:1;" onclick="BINGO.shuffle()">🔀 خلط</button>
+          <button type="button" class="btn btn-emerald" style="flex:1;" onclick="BINGO.ready()">✅ جاهز</button>
+        </div>
+
+        <div id="b-play-bar" class="hidden" style="display:flex;gap:6px;">
+          <button type="button" id="b-draw-btn" class="btn btn-sky" style="flex:1;" onclick="BINGO.drawNumber()">🎲 سحب رقم</button>
+          <button type="button" id="b-claim" class="btn btn-amber" style="flex:1;" onclick="BINGO.claim(false)">🏆 إعلان BINGO</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- ONLINE ROOM MODAL (Same-Browser Auto-Sync + WebRTC P2P)            -->
+  <!-- ===================================================================== -->
+  <div id="net-modal" class="modal-bg hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="row-flex" style="border-bottom:1px solid var(--border);padding-bottom:8px;">
+        <strong style="font-size:0.86rem;">🌐 غرفة أونلاين (لاعبان حقيقيان)</strong>
+        <button type="button" class="btn" onclick="Net.close()">✕ إغلاق</button>
+      </div>
+
+      <div class="row-flex">
+        <button type="button" id="tab-create" class="btn btn-sky" style="flex:1;" onclick="Net.open('create')">1️⃣ إنشاء غرفة</button>
+        <button type="button" id="tab-join" class="btn" style="flex:1;" onclick="Net.open('join')">2️⃣ انضمام</button>
+      </div>
+
+      <div class="stats-2">
+        <div>
+          <label style="display:block;font-size:0.66rem;color:var(--muted);margin-bottom:3px;">اسمك</label>
+          <input id="net-name" type="text" class="field" value="لاعب" maxlength="18" />
+        </div>
+        <div>
+          <label style="display:block;font-size:0.66rem;color:var(--muted);margin-bottom:3px;">رمز الغرفة</label>
+          <input id="net-code" type="text" class="field num" placeholder="مثال: ROOM77" maxlength="10" style="direction:ltr;text-align:left;text-transform:uppercase;" />
+        </div>
+      </div>
+
+      <div id="pane-create" style="display:flex;flex-direction:column;gap:8px;">
+        <button type="button" class="btn btn-sky" style="width:100%;" onclick="Net.createRoom()">⚡ إنشاء الغرفة</button>
+        <div style="font-size:0.68rem;color:var(--muted);">
+          في نفس المتصفح أو الجهاز: يكفي أن يفتح اللاعب الثاني نفس رمز الغرفة ويضغط «انضمام فوري». للأجهزة البعيدة استخدم رمز الدعوة/الرد:
+        </div>
+        <div>
+          <div class="row-flex" style="margin-bottom:3px;">
+            <span style="font-size:0.68rem;font-weight:700;">رمز الدعوة (Offer):</span>
+            <button type="button" class="btn" onclick="Net.copy('net-offer-out')">📋 نسخ</button>
+          </div>
+          <textarea id="net-offer-out" class="code-area" readonly placeholder="يظهر رمز الدعوة هنا..."></textarea>
+        </div>
+        <div>
+          <span style="display:block;font-size:0.68rem;font-weight:700;margin-bottom:3px;">الصق رمز رد الضيف (Answer):</span>
+          <textarea id="net-answer-in" class="code-area" placeholder="الصق رمز الرد القادم من اللاعب الثاني..."></textarea>
+          <button type="button" class="btn btn-emerald" style="width:100%;margin-top:5px;" onclick="Net.acceptAnswer()">🔗 تثبيت اتصال الضيف</button>
+        </div>
+      </div>
+
+      <div id="pane-join" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+        <button type="button" class="btn btn-emerald" style="width:100%;" onclick="Net.joinInstant()">⚡ انضمام فوري (نفس المتصفح / الشبكة)</button>
+        <div>
+          <span style="display:block;font-size:0.68rem;font-weight:700;margin-bottom:3px;">أو الصق رمز الدعوة (Offer) للأجهزة البعيدة:</span>
+          <textarea id="net-offer-in" class="code-area" placeholder="الصق رمز الدعوة هنا..."></textarea>
+          <button type="button" class="btn btn-amber" style="width:100%;margin-top:5px;" onclick="Net.createAnswer()">📨 توليد رمز الرد</button>
+        </div>
+        <div>
+          <div class="row-flex" style="margin-bottom:3px;">
+            <span style="font-size:0.68rem;font-weight:700;">رمز الرد (أرسله للمضيف):</span>
+            <button type="button" class="btn" onclick="Net.copy('net-answer-out')">📋 نسخ</button>
+          </div>
+          <textarea id="net-answer-out" class="code-area" readonly placeholder="يظهر رمز الرد هنا..."></textarea>
+        </div>
+      </div>
+
+      <div id="net-log" class="notice" style="text-align:right;">جاهز للربط الفوري أو عبر WebRTC.</div>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+       Telegram Mini App SDK Bridge & Identity Resolver
+       ===================================================================== */
+    const TG = (() => {
+      const wa = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      const user = wa && wa.initDataUnsafe && wa.initDataUnsafe.user ? wa.initDataUnsafe.user : null;
+      const isMiniApp = Boolean(wa && (wa.initData || user || wa.platform));
+
+      function init() {
+        document.documentElement.style.colorScheme = 'dark';
+        if (wa) {
+          try { wa.ready(); } catch (_) {}
+          try { wa.expand(); } catch (_) {}
+          try {
+            if (typeof wa.setHeaderColor === 'function') wa.setHeaderColor('#090d16');
+            if (typeof wa.setBackgroundColor === 'function') wa.setBackgroundColor('#090d16');
+          } catch (_) {}
+        }
+
+        const badge = document.getElementById('tg-badge');
+        const sub = document.getElementById('player-sub');
+        const nameInput = document.getElementById('net-name');
+
+        const displayName = user
+          ? [user.first_name, user.last_name].filter(Boolean).join(' ').trim() || user.username || `لاعب ${user.id}`
+          : 'لاعب';
+
+        if (nameInput) {
+          nameInput.value = displayName;
+        }
+
+        if (isMiniApp) {
+          badge.className = 'pill tg';
+          badge.textContent = '✈️ Mini App';
+          sub.textContent = user
+            ? `اللاعب: ${displayName}${user.username ? ` (@${user.username})` : ''}`
+            : 'تطبيق تيليغرام المصغر • وضع داكن';
+        } else {
+          badge.className = 'pill';
+          badge.textContent = '🌐 متصفح';
+          sub.textContent = 'كاسحة الألغام 7×7 • إكس أو XO • بينغو 5×5';
+        }
+      }
+
+      function getUser() {
+        return user;
+      }
+
+      function getDefaultName() {
+        if (!user) return 'لاعب';
+        return [user.first_name, user.last_name].filter(Boolean).join(' ').trim() || user.username || `لاعب ${user.id}`;
+      }
+
+      return { init, getUser, getDefaultName };
+    })();
+
+    /* =====================================================================
+       OnlineNet: Real Same-Browser + WebRTC 2-Player Room Engine
+       ===================================================================== */
+    const Net = (() => {
+      const CHANNEL_NAME = 'arcade_net_v1';
+      const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+
+      const senderId = (() => {
+        const tgUser = TG.getUser();
+        const key = 'arcade_sender_id_v1';
+        let id = '';
+        try { id = sessionStorage.getItem(key) || ''; } catch (_) {}
+        if (!id) {
+          const prefix = tgUser && tgUser.id ? `tg_${tgUser.id}` : 'p';
+          id = `${prefix}_${Math.random().toString(36).slice(2, 9)}_${Date.now().toString(36)}`;
+          try { sessionStorage.setItem(key, id); } catch (_) {}
+        }
+        return id;
+      })();
+
+      let seqCounter = 0;
+      const seenSeq = new Set();
+
+      let info = {
+        active: false,
+        role: null,        // 'host' | 'guest'
+        code: '',
+        name: TG.getDefaultName(),
+        peerId: null,
+        peerName: 'الخصم',
+        peerConnected: false,
+        lastPeerSeen: 0,
+      };
+
+      let pc = null;
+      let dc = null;
+      let bc = null;
+      let hbTimer = null;
+      let onPacket = null;
+
+      function randCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let out = '';
+        for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+        return out;
+      }
+
+      function enc(obj) {
+        const bytes = new TextEncoder().encode(JSON.stringify(obj));
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return 'ARC:' + btoa(bin);
+      }
+
+      function dec(str) {
+        const raw = (str || '').trim();
+        const bin = atob(raw.startsWith('ARC:') ? raw.slice(4) : raw);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return JSON.parse(new TextDecoder().decode(bytes));
+      }
+
+      function log(msg) {
+        const el = document.getElementById('net-log');
+        if (el) el.textContent = msg;
+      }
+
+      function roomKey(code) {
+        return `arcade_room_${code}`;
+      }
+
+      function writeRoomRecord(code, patch) {
+        try {
+          const cur = JSON.parse(localStorage.getItem(roomKey(code)) || '{}');
+          const next = { ...cur, ...patch, updatedAt: Date.now() };
+          localStorage.setItem(roomKey(code), JSON.stringify(next));
+        } catch (_) {}
+      }
+
+      function readRoomRecord(code) {
+        try {
+          return JSON.parse(localStorage.getItem(roomKey(code)) || 'null');
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function paintStatus() {
+        const pill = document.getElementById('net-pill');
+        const label = document.getElementById('net-label');
+        const leaveBtn = document.getElementById('btn-leave');
+        const peerBar = document.getElementById('net-peer-bar');
+
+        pill.className = 'pill';
+        if (!info.active) {
+          label.textContent = 'محلي';
+          leaveBtn.classList.add('hidden');
+          peerBar.classList.add('hidden');
+          peerBar.textContent = '';
+          return;
+        }
+
+        leaveBtn.classList.remove('hidden');
+        peerBar.classList.remove('hidden');
+
+        if (info.peerConnected) {
+          pill.classList.add('ok');
+          label.textContent = `${info.code} • متصل`;
+          peerBar.style.color = 'var(--emerald)';
+          peerBar.textContent = `خصم حقيقي متصل: ${info.peerName} (بدون بوت)`;
+        } else {
+          pill.classList.add('wait');
+          label.textContent = `${info.code} • بانتظار`;
+          peerBar.style.color = 'var(--amber)';
+          peerBar.textContent = 'بانتظار اللاعب الثاني...';
+        }
+      }
+
+      function emitRaw(pkt) {
+        const serialized = JSON.stringify(pkt);
+        if (dc && dc.readyState === 'open') {
+          try { dc.send(serialized); } catch (_) {}
+        }
+        if (bc) {
+          try { bc.postMessage(pkt); } catch (_) {}
+        }
+        try {
+          localStorage.setItem(roomKey(pkt.code), JSON.stringify({
+            ...(readRoomRecord(pkt.code) || {}),
+            lastEvent: pkt,
+            updatedAt: Date.now(),
+          }));
+        } catch (_) {}
+      }
+
+      function send(gameType, type, data = {}) {
+        if (!info.active) return null;
+        seqCounter += 1;
+        const pkt = {
+          senderId,
+          roomId: info.code,
+          code: info.code,
+          role: info.role,
+          gameType,
+          type,
+          seq: seqCounter,
+          timestamp: Date.now(),
+          ...data,
+        };
+        seenSeq.add(`${pkt.senderId}:${pkt.seq}`);
+        emitRaw(pkt);
+        return pkt;
+      }
+
+      function markPeerPresent(peerId, peerName) {
+        if (!peerId || peerId === senderId) return;
+        const wasConnected = info.peerConnected;
+        info.peerId = peerId;
+        if (peerName) info.peerName = peerName;
+        info.peerConnected = true;
+        info.lastPeerSeen = Date.now();
+        paintStatus();
+        if (!wasConnected && typeof onPacket === 'function') {
+          onPacket({ type: 'peer_connected', gameType: 'system', senderId: peerId, peerName: info.peerName });
+        }
+      }
+
+      function handleIncoming(pkt) {
+        if (!pkt || !info.active) return;
+        const pktRoom = pkt.roomId || pkt.code;
+        if (pktRoom !== info.code) return;
+        if (!pkt.senderId || pkt.senderId === senderId) return;
+
+        if (typeof pkt.seq === 'number') {
+          const dedupKey = `${pkt.senderId}:${pkt.seq}`;
+          if (seenSeq.has(dedupKey)) return;
+          seenSeq.add(dedupKey);
+        }
+
+        if (pkt.type === 'room_create') {
+          if (info.role === 'guest') {
+            markPeerPresent(pkt.senderId, pkt.name || 'المضيف');
+            send('system', 'room_join', { name: info.name, game: App.current() });
+          }
+          return;
+        }
+
+        if (pkt.type === 'room_join' || pkt.type === 'hello') {
+          markPeerPresent(pkt.senderId, pkt.name || (info.role === 'host' ? 'الضيف' : 'المضيف'));
+          if (pkt.type === 'room_join') {
+            send('system', 'hello', { name: info.name, game: App.current() });
+          }
+          return;
+        }
+
+        if (pkt.type === 'hb') {
+          markPeerPresent(pkt.senderId, pkt.name || info.peerName);
+          return;
+        }
+
+        if (pkt.type === 'leave') {
+          if (pkt.senderId === info.peerId) {
+            info.peerConnected = false;
+            paintStatus();
+            if (typeof onPacket === 'function') {
+              onPacket({ type: 'peer_left', gameType: 'system', senderId: pkt.senderId });
+            }
+          }
+          return;
+        }
+
+        markPeerPresent(pkt.senderId, pkt.peerName);
+        if (typeof onPacket === 'function') {
+          onPacket(pkt);
+        }
+      }
+
+      function onStorageEvent(ev) {
+        if (!info.active || !ev.newValue) return;
+        if (ev.key !== roomKey(info.code)) return;
+        try {
+          const rec = JSON.parse(ev.newValue);
+          if (rec && rec.lastEvent) handleIncoming(rec.lastEvent);
+          if (info.role === 'host' && rec && rec.guest && rec.guest.senderId && rec.guest.senderId !== senderId) {
+            markPeerPresent(rec.guest.senderId, rec.guest.name || 'الضيف');
+          }
+          if (info.role === 'guest' && rec && rec.host && rec.host.senderId && rec.host.senderId !== senderId) {
+            markPeerPresent(rec.host.senderId, rec.host.name || 'المضيف');
+          }
+        } catch (_) {}
+      }
+
+      function bindSameBrowserSync(code) {
+        cleanupSync();
+        if ('BroadcastChannel' in window) {
+          bc = new BroadcastChannel(CHANNEL_NAME);
+          bc.onmessage = (ev) => handleIncoming(ev.data);
+        }
+        window.addEventListener('storage', onStorageEvent);
+
+        const existing = readRoomRecord(code);
+        if (existing) {
+          if (info.role === 'host' && existing.guest && existing.guest.senderId !== senderId) {
+            markPeerPresent(existing.guest.senderId, existing.guest.name || 'الضيف');
+          }
+          if (info.role === 'guest' && existing.host && existing.host.senderId !== senderId) {
+            markPeerPresent(existing.host.senderId, existing.host.name || 'المضيف');
+          }
+          if (existing.lastEvent) handleIncoming(existing.lastEvent);
+        }
+
+        hbTimer = setInterval(() => {
+          if (!info.active) return;
+          const rec = readRoomRecord(info.code);
+          if (rec) {
+            const other = info.role === 'host' ? rec.guest : rec.host;
+            if (other && other.senderId && other.senderId !== senderId) {
+              const alive = Date.now() - (other.seenAt || 0) < 9000;
+              if (alive) {
+                markPeerPresent(other.senderId, other.name);
+              } else if (info.peerConnected && !(dc && dc.readyState === 'open')) {
+                info.peerConnected = false;
+                paintStatus();
+              }
+            }
+          }
+          send('system', 'hb', { name: info.name, game: App.current() });
+        }, 2000);
+      }
+
+      function cleanupSync() {
+        clearInterval(hbTimer);
+        hbTimer = null;
+        if (bc) {
+          try { bc.close(); } catch (_) {}
+          bc = null;
+        }
+        window.removeEventListener('storage', onStorageEvent);
+      }
+
+      function bindDataChannel(channel) {
+        channel.onopen = () => {
+          send('system', 'hello', { name: info.name, game: App.current() });
+          log('✅ تم ربط قناة WebRTC المباشرة بين الطرفين.');
+        };
+        channel.onmessage = (ev) => {
+          try { handleIncoming(JSON.parse(ev.data)); } catch (_) {}
+        };
+      }
+
+      function waitIce(conn) {
+        return new Promise((resolve) => {
+          if (conn.iceGatheringState === 'complete') return resolve();
+          const finish = () => {
+            conn.removeEventListener('icegatheringstatechange', check);
+            clearTimeout(timer);
+            resolve();
+          };
+          const check = () => {
+            if (conn.iceGatheringState === 'complete') finish();
+          };
+          const timer = setTimeout(finish, 1600);
+          conn.addEventListener('icegatheringstatechange', check);
+        });
+      }
+
+      async function createRoom() {
+        const name = document.getElementById('net-name').value.trim() || TG.getDefaultName();
+        const code = (document.getElementById('net-code').value.trim().toUpperCase() || randCode()).slice(0, 10);
+        document.getElementById('net-code').value = code;
+
+        cleanupPeer();
+        seenSeq.clear();
+        info = {
+          active: true,
+          role: 'host',
+          code,
+          name,
+          peerId: null,
+          peerName: 'اللاعب 2',
+          peerConnected: false,
+          lastPeerSeen: 0,
+        };
+
+        writeRoomRecord(code, {
+          roomId: code,
+          host: { senderId, name, seenAt: Date.now() },
+        });
+        bindSameBrowserSync(code);
+        paintStatus();
+        send('system', 'room_create', { name, game: App.current() });
+
+        pc = new RTCPeerConnection(rtcConfig);
+        dc = pc.createDataChannel('arcade');
+        bindDataChannel(dc);
+        await pc.setLocalDescription(await pc.createOffer());
+        await waitIce(pc);
+
+        document.getElementById('net-offer-out').value = enc({
+          type: 'offer',
+          code,
+          senderId,
+          name,
+          sdp: pc.localDescription,
+        });
+        log(`تم إنشاء الغرفة [${code}]. في نفس المتصفح سينضم اللاعب الثاني فوراً عند إدخال الرمز.`);
+        if (typeof onPacket === 'function') {
+          onPacket({ type: 'room_ready', gameType: 'system', code });
+        }
+      }
+
+      async function acceptAnswer() {
+        if (!pc || !info.active) {
+          log('⚠️ أنشئ الغرفة أولاً.');
+          return;
+        }
+        try {
+          const data = dec(document.getElementById('net-answer-in').value);
+          await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+          if (data.senderId) markPeerPresent(data.senderId, data.name || 'اللاعب 2');
+          log('⏳ جاري تثبيت اتصال WebRTC...');
+        } catch (_) {
+          log('❌ رمز الرد غير صالح.');
+        }
+      }
+
+      function joinInstant() {
+        const name = document.getElementById('net-name').value.trim() || TG.getDefaultName();
+        const code = document.getElementById('net-code').value.trim().toUpperCase();
+        if (!code) {
+          log('⚠️ أدخل رمز الغرفة أولاً.');
+          return;
+        }
+        cleanupPeer();
+        seenSeq.clear();
+        info = {
+          active: true,
+          role: 'guest',
+          code,
+          name,
+          peerId: null,
+          peerName: 'المضيف',
+          peerConnected: false,
+          lastPeerSeen: 0,
+        };
+
+        writeRoomRecord(code, {
+          roomId: code,
+          guest: { senderId, name, seenAt: Date.now() },
+        });
+        bindSameBrowserSync(code);
+        paintStatus();
+        send('system', 'room_join', { name, game: App.current() });
+        log(`✅ انضممت إلى الغرفة [${code}].`);
+        if (typeof onPacket === 'function') {
+          onPacket({ type: 'room_joined', gameType: 'system', code });
+        }
+      }
+
+      async function createAnswer() {
+        const name = document.getElementById('net-name').value.trim() || TG.getDefaultName();
+        try {
+          const data = dec(document.getElementById('net-offer-in').value);
+          const code = (data.code || document.getElementById('net-code').value || randCode()).toUpperCase();
+          document.getElementById('net-code').value = code;
+
+          cleanupPeer();
+          seenSeq.clear();
+          info = {
+            active: true,
+            role: 'guest',
+            code,
+            name,
+            peerId: data.senderId || null,
+            peerName: data.name || 'المضيف',
+            peerConnected: false,
+            lastPeerSeen: 0,
+          };
+
+          writeRoomRecord(code, {
+            roomId: code,
+            guest: { senderId, name, seenAt: Date.now() },
+          });
+          bindSameBrowserSync(code);
+          paintStatus();
+
+          pc = new RTCPeerConnection(rtcConfig);
+          pc.ondatachannel = (ev) => {
+            dc = ev.channel;
+            bindDataChannel(dc);
+          };
+          await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+          await pc.setLocalDescription(await pc.createAnswer());
+          await waitIce(pc);
+
+          document.getElementById('net-answer-out').value = enc({
+            type: 'answer',
+            code,
+            senderId,
+            name,
+            sdp: pc.localDescription,
+          });
+          send('system', 'room_join', { name, game: App.current() });
+          log('✅ تم توليد رمز الرد. انسخه وأرسله للمضيف.');
+        } catch (_) {
+          log('❌ رمز الدعوة غير صالح.');
+        }
+      }
+
+      function cleanupPeer() {
+        cleanupSync();
+        if (dc) { try { dc.close(); } catch (_) {} dc = null; }
+        if (pc) { try { pc.close(); } catch (_) {} pc = null; }
+      }
+
+      function leave() {
+        if (info.active) {
+          send('system', 'leave', { name: info.name });
+        }
+        cleanupPeer();
+        info = {
+          active: false,
+          role: null,
+          code: '',
+          name: info.name,
+          peerId: null,
+          peerName: 'الخصم',
+          peerConnected: false,
+          lastPeerSeen: 0,
+        };
+        paintStatus();
+        if (typeof onPacket === 'function') {
+          onPacket({ type: 'room_closed', gameType: 'system' });
+        }
+      }
+
+      function open(tab) {
+        document.getElementById('net-modal').classList.remove('hidden');
+        const isCreate = tab === 'create';
+        document.getElementById('tab-create').className = isCreate ? 'btn btn-sky' : 'btn';
+        document.getElementById('tab-create').style.flex = '1';
+        document.getElementById('tab-join').className = !isCreate ? 'btn btn-amber' : 'btn';
+        document.getElementById('tab-join').style.flex = '1';
+        document.getElementById('pane-create').classList.toggle('hidden', !isCreate);
+        document.getElementById('pane-join').classList.toggle('hidden', isCreate);
+      }
+
+      function close() {
+        document.getElementById('net-modal').classList.add('hidden');
+      }
+
+      function copy(id) {
+        const el = document.getElementById(id);
+        if (!el || !el.value) return;
+        el.select();
+        el.setSelectionRange(0, el.value.length);
+        try { document.execCommand('copy'); log('📋 تم النسخ.'); } catch (_) {}
+      }
+
+      function slot() {
+        return info.active && info.role === 'guest' ? 1 : 0;
+      }
+
+      function getInfo() {
+        return { ...info };
+      }
+
+      function setListener(fn) {
+        onPacket = fn;
+      }
+
+      return {
+        open, close, createRoom, acceptAnswer, joinInstant, createAnswer,
+        leave, copy, send, slot, getInfo, setListener,
+      };
+    })();
+
+    /* =====================================================================
+       1. Minesweeper 7x7 (Solo + Online 2P منافسة ⏳)
+       ===================================================================== */
+    const MS = (() => {
+      const R = 7, C = 7;
+      const PRESETS = {
+        easy: { label: 'سهل', mines: 7 },
+        medium: { label: 'متوسط', mines: 11 },
+        hard: { label: 'صعب', mines: 15 },
+      };
+      const COLORS = {
+        1: '#38bdf8', 2: '#34d399', 3: '#fbbf24', 4: '#c084fc',
+        5: '#fb7185', 6: '#2dd4bf', 7: '#fdba74', 8: '#f9a8d4',
+      };
+
+      let mode = 'solo';
+      let diff = 'medium';
+      let g = null;
+      let ticker = null;
+
+      const k = (r, c) => `${r},${c}`;
+      const fmt = (s) => {
+        const n = Math.max(0, Number(s) || 0);
+        const m = Math.floor(n / 60);
+        const rem = n % 60;
+        return m ? `${m}د ${rem.toFixed(1)}ث` : `${rem.toFixed(1)}ث`;
+      };
+
+      function adj(r, c) {
+        const out = [];
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (!dr && !dc) continue;
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < R && nc >= 0 && nc < C) out.push([nr, nc]);
+          }
+        }
+        return out;
+      }
+
+      function makeLayout(minesCount, sr, sc) {
+        const safe = new Set([k(sr, sc)]);
+        for (const [nr, nc] of adj(sr, sc)) safe.add(k(nr, nc));
+
+        const pool = [];
+        for (let r = 0; r < R; r++) {
+          for (let c = 0; c < C; c++) {
+            const key = k(r, c);
+            if (!safe.has(key)) pool.push(key);
+          }
+        }
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+
+        const mines = new Set(pool.slice(0, Math.min(minesCount, pool.length)));
+        const counts = {};
+        for (let r = 0; r < R; r++) {
+          for (let c = 0; c < C; c++) {
+            const key = k(r, c);
+            if (mines.has(key)) {
+              counts[key] = -1;
+            } else {
+              let cnt = 0;
+              for (const [nr, nc] of adj(r, c)) {
+                if (mines.has(k(nr, nc))) cnt++;
+              }
+              counts[key] = cnt;
+            }
+          }
+        }
+        return { mines, counts };
+      }
+
+      function flood(counts, rev, flg, sr, sc) {
+        const st = [[sr, sc]];
+        const seen = new Set();
+        while (st.length) {
+          const [r, c] = st.pop();
+          const key = k(r, c);
+          if (seen.has(key) || rev.has(key)) continue;
+          seen.add(key);
+          rev.add(key);
+          flg.delete(key);
+          if ((counts[key] ?? 0) === 0) {
+            for (const [nr, nc] of adj(r, c)) {
+              const nk = k(nr, nc);
+              if (!seen.has(nk) && !rev.has(nk)) st.push([nr, nc]);
+            }
+          }
+        }
+      }
+
+      function stopClock() {
+        clearInterval(ticker);
+        ticker = null;
+      }
+
+      function startClock() {
+        stopClock();
+        ticker = setInterval(() => {
+          if (!g || g.status !== 'playing' || g.gameOver) return;
+          if (!g.startedAt) return;
+          g.timeMs = Math.max(0, performance.now() - g.startedAt);
+          g.sec = g.timeMs / 1000;
+          const sEl = document.getElementById('ms-s-time');
+          const dEl = document.getElementById('ms-d-time');
+          if (sEl) sEl.textContent = fmt(g.sec);
+          if (dEl) dEl.textContent = fmt(g.sec);
+        }, 100);
+      }
+
+      function note(msg, cls = '') {
+        const el = document.getElementById('ms-notice');
+        el.className = `notice ${cls}`;
+        el.textContent = msg;
+      }
+
+      function setMode(m) {
+        mode = m;
+        reset(true);
+      }
+
+      function setDiff(d) {
+        diff = d;
+        reset(true);
+      }
+
+      function toggleSoloFlag() {
+        if (!g || g.status !== 'playing' || g.gameOver || g.mode !== 'solo') return;
+        g.solo.flag = !g.solo.flag;
+        render();
+      }
+
+      function clickSolo(r, c, forceFlag = false) {
+        if (!g || g.status !== 'playing' || g.gameOver) return;
+        const s = g.solo;
+        if (s.eliminated) return;
+        const key = k(r, c);
+
+        if (!g.startedAt) {
+          g.startedAt = performance.now();
+        }
+
+        if (forceFlag || s.flag) {
+          if (s.rev.has(key)) return;
+          if (s.flg.has(key)) s.flg.delete(key);
+          else s.flg.add(key);
+          render();
+          return;
+        }
+        if (s.flg.has(key)) {
+          note('🚩 الخانة معلّمة بعلم، بدّل إلى وضع العلم لإزالته.');
+          return;
+        }
+        if (!g.ready) {
+          const lay = makeLayout(g.minesCount, r, c);
+          g.mines = lay.mines;
+          g.counts = lay.counts;
+          g.ready = true;
+        }
+        if (g.mines.has(key)) {
+          s.boom = key;
+          s.eliminated = true;
+          g.status = 'finished';
+          g.gameOver = true;
+          g.timeMs = Math.max(0, performance.now() - g.startedAt);
+          g.sec = g.timeMs / 1000;
+          stopClock();
+          note(`💥 انفجر لغم في ${fmt(g.sec)}!`, 'lose');
+          render();
+          return;
+        }
+        flood(g.counts, s.rev, s.flg, r, c);
+        if (s.rev.size >= R * C - g.minesCount) {
+          s.done = true;
+          g.status = 'finished';
+          g.gameOver = true;
+          g.timeMs = Math.max(0, performance.now() - g.startedAt);
+          g.sec = g.timeMs / 1000;
+          stopClock();
+          note(`🏆 أحسنت! أنهيت الشبكة في ${fmt(g.sec)}.`, 'win');
+        }
+        render();
+      }
+
+      function toggleDuelFlag(idx) {
+        if (!g || g.status !== 'playing' || g.gameOver) return;
+        const ni = Net.getInfo();
+        if (ni.active && idx !== Net.slot()) return;
+        const p = g.duel[idx];
+        if (!p || !p.alive || p.eliminated || p.done) return;
+        p.flag = !p.flag;
+        render();
+      }
+
+      function applyDuel(idx, r, c, isFlag, remote = false) {
+        if (!g || g.status !== 'playing' || g.gameOver) return;
+        const p = g.duel[idx];
+        const opp = g.duel[1 - idx];
+        if (!p || !p.alive || p.eliminated || p.done) return;
+        const key = k(r, c);
+        const ni = Net.getInfo();
+
+        if (!g.startedAt) {
+          g.startedAt = performance.now();
+        }
+
+        if (isFlag) {
+          if (p.rev.has(key)) return;
+          if (p.flg.has(key)) p.flg.delete(key);
+          else p.flg.add(key);
+          if (!remote && ni.active) {
+            Net.send('ms', 'ms_flag', { idx, r, c, hasFlag: p.flg.has(key) });
+          }
+          render();
+          return;
+        }
+
+        if (p.flg.has(key)) {
+          if (!remote) note(`🚩 ${p.name}: الخانة معلّمة بعلم.`);
+          return;
+        }
+
+        if (!g.ready) {
+          const lay = makeLayout(g.minesCount, r, c);
+          g.mines = lay.mines;
+          g.counts = lay.counts;
+          g.ready = true;
+          if (!remote && ni.active) {
+            Net.send('ms', 'ms_start', { mines: [...g.mines], counts: g.counts });
+          }
+        }
+
+        if (g.mines.has(key)) {
+          p.alive = false;
+          p.eliminated = true;
+          p.boom = key;
+          g.timeMs = Math.max(0, performance.now() - g.startedAt);
+          g.sec = g.timeMs / 1000;
+
+          if (ni.active && opp && opp.alive && !opp.eliminated && !opp.done) {
+            g.status = 'finished';
+            g.gameOver = true;
+            g.winIdx = opp.idx;
+            stopClock();
+            note(`💥 انفجر ${p.name}! 🏆 فاز ${opp.name} في ${fmt(g.sec)}.`, 'win');
+          } else if (!ni.active && opp && opp.alive && !opp.eliminated && !opp.done) {
+            opp.done = true;
+            g.status = 'finished';
+            g.gameOver = true;
+            g.winIdx = opp.idx;
+            stopClock();
+            note(`💥 انفجر ${p.name}! 🏆 فاز ${opp.name} في ${fmt(g.sec)}.`, 'win');
+          } else {
+            g.status = 'finished';
+            g.gameOver = true;
+            stopClock();
+            note('💥 انفجر كلا اللاعبين — تعادل.', 'lose');
+          }
+
+          if (!remote && ni.active) {
+            Net.send('ms', 'ms_mine', {
+              idx,
+              r,
+              c,
+              eliminated: true,
+              done: p.done,
+              revealedCount: p.rev.size,
+              timeMs: g.timeMs,
+              sec: g.sec,
+              winIdx: g.winIdx,
+            });
+          }
+          render();
+          return;
+        }
+
+        flood(g.counts, p.rev, p.flg, r, c);
+        const safeTotal = R * C - g.minesCount;
+        const elapsedNowMs = Math.max(0, performance.now() - g.startedAt);
+        g.timeMs = elapsedNowMs;
+        g.sec = elapsedNowMs / 1000;
+
+        if (p.rev.size >= safeTotal) {
+          p.done = true;
+          g.status = 'finished';
+          g.gameOver = true;
+          g.winIdx = p.idx;
+          stopClock();
+          note(`🏆 فاز ${p.name} بالمنافسة ⏳ في ${fmt(g.sec)}!`, 'win');
+          if (!remote && ni.active) {
+            Net.send('ms', 'ms_finish', {
+              idx,
+              r,
+              c,
+              done: true,
+              eliminated: false,
+              revealedCount: p.rev.size,
+              rev: [...p.rev],
+              timeMs: g.timeMs,
+              sec: g.sec,
+              winIdx: p.idx,
+            });
+          }
+          render();
+          return;
+        }
+
+        if (!remote && ni.active) {
+          Net.send('ms', 'ms_sync', {
+            idx,
+            r,
+            c,
+            revealedCount: p.rev.size,
+            done: p.done,
+            eliminated: p.eliminated,
+            rev: [...p.rev],
+            flg: [...p.flg],
+            timeMs: g.timeMs,
+            sec: g.sec,
+          });
+        }
+        render();
+      }
+
+      function clickDuel(idx, r, c, forceFlag = false) {
+        if (!g || g.status !== 'playing' || g.gameOver) return;
+        const ni = Net.getInfo();
+        if (ni.active && idx !== Net.slot()) {
+          note('⚠️ العب على لوحتك فقط في المنافسة.');
+          return;
+        }
+        const p = g.duel[idx];
+        if (!p || !p.alive || p.eliminated || p.done) return;
+        applyDuel(idx, r, c, forceFlag || p.flag, false);
+      }
+
+      function onPkt(pkt) {
+        if (!g) return;
+        if (pkt.type === 'peer_connected' && g.mode === 'duel') {
+          g.duel[0].name = Net.getInfo().role === 'host' ? Net.getInfo().name : Net.getInfo().peerName;
+          g.duel[1].name = Net.getInfo().role === 'guest' ? Net.getInfo().name : Net.getInfo().peerName;
+          note('منافسة ⏳ جاهزة — خصم حقيقي متصل.');
+          render();
+          return;
+        }
+        if (pkt.type === 'peer_left' && g.mode === 'duel') {
+          note('⏳ الخصم غادر الغرفة — يمكنك متابعة اللعب أو إعادة الجولة.');
+          render();
+          return;
+        }
+        if (pkt.type === 'ms_rematch' || pkt.type === 'ms_new') {
+          mode = 'duel';
+          diff = pkt.diff || diff;
+          reset(false);
+          return;
+        }
+        if (pkt.type === 'ms_start') {
+          g.mines = new Set(pkt.mines || []);
+          g.counts = pkt.counts || {};
+          g.ready = true;
+          render();
+          return;
+        }
+        if (pkt.type === 'ms_flag') {
+          const p = g.duel[pkt.idx];
+          if (!p) return;
+          const key = k(pkt.r, pkt.c);
+          if (pkt.hasFlag) p.flg.add(key);
+          else p.flg.delete(key);
+          render();
+          return;
+        }
+        if (pkt.type === 'ms_sync' || pkt.type === 'ms_progress') {
+          const p = g.duel[pkt.idx];
+          if (!p) return;
+          if (Array.isArray(pkt.rev)) p.rev = new Set(pkt.rev);
+          if (Array.isArray(pkt.flg)) p.flg = new Set(pkt.flg);
+          if (typeof pkt.done === 'boolean') p.done = pkt.done;
+          if (typeof pkt.eliminated === 'boolean') {
+            p.eliminated = pkt.eliminated;
+            p.alive = !pkt.eliminated;
+          }
+          if (typeof pkt.timeMs === 'number') {
+            g.timeMs = Math.max(g.timeMs || 0, pkt.timeMs);
+            g.sec = g.timeMs / 1000;
+          } else if (typeof pkt.sec === 'number') {
+            g.sec = Math.max(g.sec, pkt.sec);
+            g.timeMs = g.sec * 1000;
+          }
+          render();
+          return;
+        }
+        if (pkt.type === 'ms_mine') {
+          const p = g.duel[pkt.idx];
+          if (!p) return;
+          p.alive = false;
+          p.eliminated = true;
+          p.boom = k(pkt.r, pkt.c);
+          if (typeof pkt.timeMs === 'number') {
+            g.timeMs = pkt.timeMs;
+            g.sec = g.timeMs / 1000;
+          } else if (typeof pkt.sec === 'number') {
+            g.sec = pkt.sec;
+            g.timeMs = pkt.sec * 1000;
+          }
+          g.status = 'finished';
+          g.gameOver = true;
+          g.winIdx = pkt.winIdx ?? (1 - pkt.idx);
+          stopClock();
+          const winName = g.winIdx !== null && g.duel[g.winIdx] ? g.duel[g.winIdx].name : 'الخصم';
+          note(`💥 انفجر ${p.name}! 🏆 فاز ${winName} في ${fmt(g.sec)}.`, 'win');
+          render();
+          return;
+        }
+        if (pkt.type === 'ms_finish') {
+          const p = g.duel[pkt.idx];
+          if (!p) return;
+          p.done = true;
+          if (Array.isArray(pkt.rev)) p.rev = new Set(pkt.rev);
+          else p.rev = new Set([...p.rev, k(pkt.r, pkt.c)]);
+          if (typeof pkt.timeMs === 'number') {
+            g.timeMs = pkt.timeMs;
+            g.sec = g.timeMs / 1000;
+          } else if (typeof pkt.sec === 'number') {
+            g.sec = pkt.sec;
+            g.timeMs = pkt.sec * 1000;
+          }
+          g.status = 'finished';
+          g.gameOver = true;
+          g.winIdx = pkt.winIdx ?? pkt.idx;
+          stopClock();
+          note(`🏆 فاز ${p.name} بالمنافسة ⏳ في ${fmt(g.sec)}!`, 'win');
+          render();
+        }
+      }
+
+      function reset(broadcast = false) {
+        stopClock();
+        const ni = Net.getInfo();
+        if (ni.active) mode = 'duel';
+        const preset = PRESETS[diff] || PRESETS.medium;
+        const now = performance.now();
+
+        g = {
+          mode,
+          diff,
+          status: 'playing',
+          gameOver: false,
+          minesCount: preset.mines,
+          mines: new Set(),
+          counts: {},
+          ready: false,
+          startedAt: now,
+          timeMs: 0,
+          sec: 0,
+          solo: { rev: new Set(), flg: new Set(), flag: false, boom: null, done: false, eliminated: false },
+          duel: [0, 1].map((idx) => ({
+            idx,
+            name: ni.active
+              ? (idx === Net.slot() ? ni.name : (ni.peerConnected ? ni.peerName : 'اللاعب 2 (أونلاين)'))
+              : (idx === 0 ? ni.name : 'اللاعب 2'),
+            rev: new Set(),
+            flg: new Set(),
+            flag: false,
+            alive: true,
+            done: false,
+            eliminated: false,
+            boom: null,
+          })),
+          winIdx: null,
+        };
+
+        document.getElementById('ms-m-solo').className = mode === 'solo' ? 'btn btn-sky' : 'btn';
+        document.getElementById('ms-m-duel').className = mode === 'duel' ? 'btn btn-amber' : 'btn';
+        ['easy', 'medium', 'hard'].forEach((d) => {
+          document.getElementById(`ms-d-${d}`).className = diff === d ? 'btn btn-amber' : 'btn';
+        });
+        document.getElementById('ms-solo-box').classList.toggle('hidden', mode !== 'solo');
+        document.getElementById('ms-duel-box').classList.toggle('hidden', mode !== 'duel');
+
+        if (broadcast && ni.active) {
+          Net.send('ms', 'ms_rematch', { mode: 'duel', diff });
+        }
+
+        if (mode === 'solo') {
+          note(`لعب فردي (${preset.label} • ${preset.mines} ألغام) — أول ضغطة آمنة.`);
+        } else if (ni.active && !ni.peerConnected) {
+          note(`منافسة ⏳ (${preset.label}) — يمكنك البدء فوراً وبانتظار انضمام اللاعب الثاني.`);
+        } else {
+          note(`منافسة ⏳ (${preset.label} • ${preset.mines} ألغام) — الأسرع بفتح الخانات الآمنة يفوز.`);
+        }
+
+        render();
+        startClock();
+      }
+
+      function drawGrid(id, pObj) {
+        const el = document.getElementById(id);
+        el.innerHTML = '';
+        const ni = Net.getInfo();
+        const isSolo = g.mode === 'solo';
+        const playerLocked = !isSolo && (pObj.eliminated || !pObj.alive || pObj.done);
+        const slotLocked = !isSolo && ni.active && pObj.idx !== Net.slot();
+        const roundOver = g.gameOver || g.status !== 'playing';
+
+        for (let r = 0; r < R; r++) {
+          for (let c = 0; c < C; c++) {
+            const key = k(r, c);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'ms-cell num';
+            btn.dataset.r = String(r);
+            btn.dataset.c = String(c);
+
+            const isRevealed = pObj.rev.has(key);
+            const isFlagged = pObj.flg.has(key);
+
+            if (roundOver || playerLocked) {
+              btn.disabled = true;
+              btn.classList.add('open');
+              if (key === pObj.boom) {
+                btn.classList.add('boom');
+                btn.textContent = '💥';
+              } else if (g.mines.has(key)) {
+                btn.textContent = '💣';
+              } else if (isRevealed) {
+                const n = g.counts[key] ?? 0;
+                if (n > 0) { btn.style.color = COLORS[n]; btn.textContent = String(n); }
+              } else {
+                btn.style.color = '#475569';
+                btn.textContent = '·';
+              }
+            } else if (isRevealed) {
+              btn.disabled = true;
+              btn.classList.add('open');
+              const n = g.counts[key] ?? 0;
+              if (n > 0) { btn.style.color = COLORS[n]; btn.textContent = String(n); }
+            } else {
+              btn.disabled = slotLocked;
+              if (isFlagged) btn.textContent = '🚩';
+
+              const onTrigger = (forceFlag = false) => {
+                if (isSolo) clickSolo(r, c, forceFlag);
+                else clickDuel(pObj.idx, r, c, forceFlag);
+              };
+
+              btn.onclick = () => onTrigger(false);
+              btn.oncontextmenu = (ev) => {
+                ev.preventDefault();
+                onTrigger(true);
+              };
+
+              let pressTimer = null;
+              let longTriggered = false;
+              btn.ontouchstart = () => {
+                longTriggered = false;
+                clearTimeout(pressTimer);
+                pressTimer = setTimeout(() => {
+                  longTriggered = true;
+                  onTrigger(true);
+                }, 420);
+              };
+              btn.ontouchend = (ev) => {
+                clearTimeout(pressTimer);
+                if (longTriggered) {
+                  ev.preventDefault();
+                  longTriggered = false;
+                }
+              };
+              btn.ontouchcancel = () => {
+                clearTimeout(pressTimer);
+                longTriggered = false;
+              };
+            }
+
+            el.appendChild(btn);
+          }
+        }
+      }
+
+      function render() {
+        if (!g) return;
+        const safeTotal = R * C - g.minesCount;
+        if (g.mode === 'solo') {
+          const s = g.solo;
+          document.getElementById('ms-s-time').textContent = fmt(g.sec);
+          document.getElementById('ms-s-mines').textContent = String(g.minesCount);
+          document.getElementById('ms-s-flags').textContent = String(s.flg.size);
+          document.getElementById('ms-s-safe').textContent = `${s.rev.size}/${safeTotal}`;
+          const fBtn = document.getElementById('ms-s-flagbtn');
+          fBtn.textContent = s.flag ? '🚩 وضع العلم (مفعّل)' : '⛏ وضع الفتح (مفعّل)';
+          fBtn.className = s.flag ? 'btn btn-amber' : 'btn btn-sky';
+          fBtn.style.width = '100%';
+          drawGrid('ms-s-grid', s);
+        } else {
+          document.getElementById('ms-d-time').textContent = fmt(g.sec);
+          const ni = Net.getInfo();
+          g.duel.forEach((p) => {
+            const nm = document.getElementById(`ms-d-name-${p.idx}`);
+            const b = document.getElementById(`ms-d-badge-${p.idx}`);
+            const m = document.getElementById(`ms-d-meta-${p.idx}`);
+            const fb = document.getElementById(`ms-d-flag-${p.idx}`);
+
+            nm.textContent = p.name;
+            if (g.winIdx === p.idx) b.textContent = 'فائز 🏆';
+            else if (p.eliminated || !p.alive) b.textContent = 'انفجر 💥';
+            else if (p.done) b.textContent = 'مكتمل ✅';
+            else b.textContent = 'نشط';
+
+            m.textContent = `الآمن: ${p.rev.size}/${safeTotal} • أعلام: ${p.flg.size}`;
+            fb.disabled = g.gameOver || g.status !== 'playing' || p.eliminated || !p.alive || p.done || (ni.active && p.idx !== Net.slot());
+            fb.textContent = p.flag ? '🚩 علم' : '⛏ فتح';
+            fb.className = p.flag ? 'btn btn-amber' : 'btn btn-sky';
+            drawGrid(`ms-d-grid-${p.idx}`, p);
+          });
+        }
+      }
+
+      return { reset, setMode, setDiff, toggleSoloFlag, toggleDuelFlag, stopClock, onPkt };
+    })();
+
+    /* =====================================================================
+       2. XO 3x3 (Bot Easy/Medium/Hard + Online 2P)
+       ===================================================================== */
+    const XO = (() => {
+      const WINS = [
+        [0,1,2],[3,4,5],[6,7,8],
+        [0,3,6],[1,4,7],[2,5,8],
+        [0,4,8],[2,4,6],
+      ];
+      let mode = 'bot';
+      let diff = 'medium';
+      let g = null;
+      let botTimer = null;
+
+      function clearBotTimer() {
+        clearTimeout(botTimer);
+        botTimer = null;
+      }
+
+      function winner(board) {
+        for (const line of WINS) {
+          const [a, b, c] = line;
+          if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+            return { w: board[a], line };
+          }
+        }
+        if (board.every((x) => x)) return { w: 'DRAW', line: [] };
+        return { w: null, line: [] };
+      }
+
+      function minimax(board, isMax, botS, humS) {
+        const res = winner(board);
+        if (res.w === botS) return 10;
+        if (res.w === humS) return -10;
+        if (res.w === 'DRAW') return 0;
+
+        if (isMax) {
+          let best = -Infinity;
+          for (let i = 0; i < 9; i++) {
+            if (!board[i]) {
+              board[i] = botS;
+              best = Math.max(best, minimax(board, false, botS, humS));
+              board[i] = '';
+            }
+          }
+          return best;
+        }
+        let best = Infinity;
+        for (let i = 0; i < 9; i++) {
+          if (!board[i]) {
+            board[i] = humS;
+            best = Math.min(best, minimax(board, true, botS, humS));
+            board[i] = '';
+          }
+        }
+        return best;
+      }
+
+      function winInOne(board, sym) {
+        for (let i = 0; i < 9; i++) {
+          if (!board[i]) {
+            const copy = [...board];
+            copy[i] = sym;
+            if (winner(copy).w === sym) return i;
+          }
+        }
+        return -1;
+      }
+
+      function botMove(board, botS) {
+        const free = [];
+        for (let i = 0; i < 9; i++) if (!board[i]) free.push(i);
+        if (!free.length) return -1;
+
+        const humS = botS === 'O' ? 'X' : 'O';
+        if (diff === 'easy') return free[Math.floor(Math.random() * free.length)];
+        if (diff === 'medium') {
+          const w = winInOne(board, botS);
+          if (w !== -1) return w;
+          const b = winInOne(board, humS);
+          if (b !== -1 && Math.random() < 0.75) return b;
+          return free[Math.floor(Math.random() * free.length)];
+        }
+        let bestVal = -Infinity, bestIdx = free[0];
+        for (const i of free) {
+          board[i] = botS;
+          const val = minimax(board, false, botS, humS);
+          board[i] = '';
+          if (val > bestVal) { bestVal = val; bestIdx = i; }
+        }
+        return bestIdx;
+      }
+
+      function reset(broadcast = false) {
+        clearBotTimer();
+        const ni = Net.getInfo();
+        mode = ni.active ? 'online' : (mode === 'online' ? 'bot' : mode);
+
+        let initialMsg = '🟢 دورك الآن (❌)';
+        if (mode === 'online') {
+          if (!ni.peerConnected) {
+            initialMsg = '⏳ بانتظار اللاعب الثاني...';
+          } else {
+            initialMsg = ni.role === 'host' ? '🟢 دورك الآن (❌)' : '⏳ دور المضيف (❌)...';
+          }
+        }
+
+        g = {
+          mode,
+          diff,
+          board: Array(9).fill(''),
+          turn: 'X',
+          botS: mode === 'bot' ? 'O' : null,
+          done: false,
+          winLine: [],
+          msg: initialMsg,
+        };
+
+        document.getElementById('xo-m-bot').className = mode === 'bot' ? 'btn btn-sky' : 'btn';
+        document.getElementById('xo-m-online').className = mode === 'online' ? 'btn btn-amber' : 'btn';
+        document.getElementById('xo-bot-row').classList.toggle('hidden', mode !== 'bot');
+        ['easy', 'medium', 'hard'].forEach((d) => {
+          document.getElementById(`xo-d-${d}`).className = diff === d ? 'btn btn-amber' : 'btn';
+        });
+
+        if (broadcast && ni.active) {
+          Net.send('xo', 'xo_new', { board: g.board, turn: g.turn });
+        }
+        render();
+      }
+
+      function botTurn() {
+        botTimer = null;
+        if (!g || g.done || g.mode !== 'bot' || Net.getInfo().active || g.turn !== g.botS) return;
+        const idx = botMove(g.board, g.botS);
+        if (idx < 0) return;
+        g.board[idx] = g.botS;
+        const res = winner(g.board);
+        if (res.w === 'DRAW') {
+          g.done = true; g.msg = '🤝 تعادل!';
+        } else if (res.w) {
+          g.done = true; g.winLine = res.line; g.msg = '🤖 فاز البوت (⭕)!';
+        } else {
+          g.turn = 'X'; g.msg = '🟢 دورك الآن (❌)';
+        }
+        render();
+      }
+
+      function move(idx, remote = false) {
+        if (!g || g.done || g.board[idx]) return;
+        const ni = Net.getInfo();
+
+        if (g.mode === 'online') {
+          if (!remote && !ni.peerConnected) {
+            g.msg = '⏳ بانتظار اللاعب الثاني...';
+            render();
+            return;
+          }
+          const mySym = ni.role === 'guest' ? 'O' : 'X';
+          if (!remote && g.turn !== mySym) {
+            g.msg = '⏳ ليس دورك الآن!';
+            render();
+            return;
+          }
+          const cur = g.turn;
+          g.board[idx] = cur;
+          const res = winner(g.board);
+          const nextTurn = cur === 'X' ? 'O' : 'X';
+
+          if (res.w === 'DRAW') {
+            g.done = true;
+            g.msg = '🤝 تعادل!';
+          } else if (res.w) {
+            g.done = true;
+            g.winLine = res.line;
+            g.msg = `🏆 فاز (${cur === 'X' ? '❌' : '⭕'})!`;
+          } else {
+            g.turn = nextTurn;
+            g.msg = g.turn === mySym
+              ? `🟢 دورك الآن (${mySym === 'X' ? '❌' : '⭕'})`
+              : '⏳ دور الخصم...';
+          }
+
+          if (!remote && ni.active) {
+            Net.send('xo', 'xo_mv', {
+              idx,
+              sym: cur,
+              board: [...g.board],
+              turn: g.turn,
+              done: g.done,
+              winLine: g.winLine,
+            });
+          }
+          render();
+          return;
+        }
+
+        if (!remote && g.turn === g.botS) return;
+        const cur = g.turn;
+        g.board[idx] = cur;
+        const res = winner(g.board);
+        if (res.w === 'DRAW') {
+          g.done = true; g.msg = '🤝 تعادل!'; render(); return;
+        }
+        if (res.w) {
+          g.done = true; g.winLine = res.line;
+          g.msg = `🏆 فاز (${cur === 'X' ? '❌' : '⭕'})!`;
+          render(); return;
+        }
+        g.turn = cur === 'X' ? 'O' : 'X';
+        if (g.turn === g.botS) {
+          g.msg = '⏳ دور البوت (⭕)...';
+          render();
+          clearBotTimer();
+          botTimer = setTimeout(botTurn, 220);
+        } else {
+          g.msg = '🟢 دورك الآن (❌)';
+          render();
+        }
+      }
+
+      function forfeit(remote = false) {
+        if (!g || g.done) return;
+        clearBotTimer();
+        if (!remote && Net.getInfo().active) {
+          Net.send('xo', 'xo_ff', { by: g.turn });
+        }
+        g.done = true;
+        g.msg = `🏳️ انسحاب — فاز (${g.turn === 'X' ? '⭕' : '❌'})!`;
+        render();
+      }
+
+      function onPkt(pkt) {
+        if (!g) return;
+        const ni = Net.getInfo();
+        if (pkt.type === 'peer_connected') {
+          mode = 'online';
+          if (!g.board.some(Boolean) && !g.done) {
+            g.msg = ni.role === 'host' ? '🟢 دورك الآن (❌)' : '⏳ دور المضيف (❌)...';
+          }
+          render();
+          return;
+        }
+        if (pkt.type === 'peer_left') {
+          if (!g.done) g.msg = '⏳ بانتظار اللاعب الثاني...';
+          render();
+          return;
+        }
+        if (pkt.type === 'xo_new') {
+          mode = 'online';
+          reset(false);
+          return;
+        }
+        if (pkt.type === 'xo_mv') {
+          mode = 'online';
+          if (Array.isArray(pkt.board)) g.board = pkt.board;
+          else if (typeof pkt.idx === 'number' && !g.board[pkt.idx]) g.board[pkt.idx] = pkt.sym || g.turn;
+
+          const res = winner(g.board);
+          if (res.w === 'DRAW') {
+            g.done = true;
+            g.msg = '🤝 تعادل!';
+          } else if (res.w) {
+            g.done = true;
+            g.winLine = res.line;
+            g.msg = `🏆 فاز (${res.w === 'X' ? '❌' : '⭕'})!`;
+          } else {
+            g.turn = pkt.turn || (g.turn === 'X' ? 'O' : 'X');
+            const mySym = ni.role === 'guest' ? 'O' : 'X';
+            g.msg = g.turn === mySym ? `🟢 دورك الآن (${mySym === 'X' ? '❌' : '⭕'})` : '⏳ دور الخصم...';
+          }
+          render();
+          return;
+        }
+        if (pkt.type === 'xo_ff') {
+          forfeit(true);
+        }
+      }
+
+      function setMode(m) {
+        if (m === 'online' && !Net.getInfo().active) {
+          Net.open('create');
+          return;
+        }
+        mode = m;
+        reset(true);
+      }
+
+      function setDiff(d) {
+        diff = d;
+        reset(false);
+      }
+
+      function render() {
+        if (!g) return;
+        const el = document.getElementById('xo-notice');
+        el.className = `notice ${g.done ? 'win' : ''}`;
+        el.textContent = g.msg;
+
+        const ni = Net.getInfo();
+        const mySym = g.mode === 'online' ? (ni.role === 'guest' ? 'O' : 'X') : 'X';
+        const canAct = g.mode === 'online'
+          ? (!g.done && ni.active && ni.peerConnected && g.turn === mySym)
+          : (!g.done && g.turn === 'X');
+
+        const grid = document.getElementById('xo-grid');
+        grid.innerHTML = '';
+        const wSet = new Set(g.winLine);
+        g.board.forEach((v, i) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'xo-cell' + (wSet.has(i) ? ' win' : '');
+          btn.disabled = g.done || !!v || !canAct;
+          btn.textContent = v === 'X' ? '❌' : v === 'O' ? '⭕' : '';
+          btn.onclick = () => move(i, false);
+          grid.appendChild(btn);
+        });
+      }
+
+      return { reset, setMode, setDiff, forfeit, clearBotTimer, onPkt };
+    })();
+
+    /* =====================================================================
+       3. Bingo 5x5 (Bot Easy/Medium/Hard + Online 2P)
+       ===================================================================== */
+    const BINGO = (() => {
+      let mode = 'bot';
+      let diff = 'medium';
+      let g = null;
+      let botTimer = null;
+
+      function clearBotTimer() {
+        clearTimeout(botTimer);
+        botTimer = null;
+      }
+
+      function makeCard() {
+        const nums = Array.from({ length: 25 }, (_, i) => i + 1);
+        for (let i = nums.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [nums[i], nums[j]] = [nums[j], nums[i]];
+        }
+        return [0,1,2,3,4].map((r) => nums.slice(r * 5, r * 5 + 5));
+      }
+
+      function lines(card, marked) {
+        let cnt = 0;
+        for (let r = 0; r < 5; r++) if (card[r].every((n) => marked.has(n))) cnt++;
+        for (let c = 0; c < 5; c++) {
+          let ok = true;
+          for (let r = 0; r < 5; r++) if (!marked.has(card[r][c])) { ok = false; break; }
+          if (ok) cnt++;
+        }
+        let d1 = true, d2 = true;
+        for (let i = 0; i < 5; i++) {
+          if (!marked.has(card[i][i])) d1 = false;
+          if (!marked.has(card[i][4 - i])) d2 = false;
+        }
+        if (d1) cnt++;
+        if (d2) cnt++;
+        return cnt;
+      }
+
+      function botChoice(botCard, myCard, marked) {
+        const free = [];
+        for (let n = 1; n <= 25; n++) if (!marked.has(n)) free.push(n);
+        if (!free.length) return null;
+        if (diff === 'easy') return free[Math.floor(Math.random() * free.length)];
+
+        let best = free[0], bestScore = -Infinity;
+        for (const n of free) {
+          const nxt = new Set(marked);
+          nxt.add(n);
+          const bGain = lines(botCard, nxt) - lines(botCard, marked);
+          const mGain = lines(myCard, nxt) - lines(myCard, marked);
+          const sc = diff === 'hard'
+            ? bGain * 15 - mGain * 4
+            : bGain * 10 + Math.random() * 2;
+          if (sc > bestScore) { bestScore = sc; best = n; }
+        }
+        return best;
+      }
+
+      function reset(broadcast = false) {
+        clearBotTimer();
+        const ni = Net.getInfo();
+        mode = ni.active ? 'online' : (mode === 'online' ? 'bot' : mode);
+
+        let initialMsg = 'بدّل رقمين أو اخلط الشبكة ثم اضغط «جاهز».';
+        if (mode === 'online' && !ni.peerConnected) {
+          initialMsg = '⏳ بانتظار اللاعب الثاني...';
+        }
+
+        g = {
+          mode,
+          diff,
+          phase: 'setup',
+          cards: [makeCard(), makeCard()],
+          marked: new Set(),
+          drawn: [],
+          sel: null,
+          turn: 0,
+          msg: initialMsg,
+        };
+
+        document.getElementById('b-m-bot').className = mode === 'bot' ? 'btn btn-sky' : 'btn';
+        document.getElementById('b-m-online').className = mode === 'online' ? 'btn btn-amber' : 'btn';
+        document.getElementById('b-bot-row').classList.toggle('hidden', mode !== 'bot');
+        ['easy', 'medium', 'hard'].forEach((d) => {
+          document.getElementById(`b-d-${d}`).className = diff === d ? 'btn btn-amber' : 'btn';
+        });
+
+        if (broadcast && ni.active) {
+          Net.send('bingo', 'bingo_new', { card: g.cards[0] });
+        }
+        render();
+      }
+
+      function setMode(m) {
+        if (m === 'online' && !Net.getInfo().active) {
+          Net.open('create');
+          return;
+        }
+        mode = m;
+        reset(true);
+      }
+
+      function setDiff(d) {
+        diff = d;
+        render();
+      }
+
+      function shuffle() {
+        if (!g || g.phase !== 'setup') return;
+        g.cards[0] = makeCard();
+        g.sel = null;
+        g.msg = 'تم خلط الشبكة.';
+        if (Net.getInfo().active) Net.send('bingo', 'bingo_card', { card: g.cards[0] });
+        render();
+      }
+
+      function ready() {
+        if (!g || g.phase !== 'setup') return;
+        const ni = Net.getInfo();
+        if (g.mode === 'online' && !ni.peerConnected) {
+          g.msg = '⏳ بانتظار اللاعب الثاني...';
+          render();
+          return;
+        }
+        g.phase = 'play';
+        g.sel = null;
+        g.turn = 0;
+        const myTurnIdx = ni.active && ni.role === 'guest' ? 1 : 0;
+        g.msg = ni.active
+          ? (g.turn === myTurnIdx ? '🟢 دورك الآن! اختر رقماً أو اسحب رقماً.' : '⏳ دور الخصم...')
+          : '🟢 دورك الآن! اختر رقماً أو اسحب رقماً.';
+        render();
+      }
+
+      function botTurn() {
+        botTimer = null;
+        if (!g || g.phase !== 'play' || g.mode !== 'bot' || Net.getInfo().active || g.turn !== 1) return;
+        const n = botChoice(g.cards[1], g.cards[0], g.marked);
+        if (n === null) return;
+        g.marked.add(n);
+        if (!g.drawn.includes(n)) g.drawn.push(n);
+        if (lines(g.cards[1], g.marked) >= 5) {
+          g.phase = 'done';
+          g.msg = `🤖 أكمل البوت 5 خطوط وفاز! (${n})`;
+        } else {
+          g.turn = 0;
+          g.msg = `🤖 شطب البوت (${n}) — 🟢 دورك الآن!`;
+        }
+        render();
+      }
+
+      function markVal(val, remote = false) {
+        if (!g || g.phase !== 'play' || g.marked.has(val)) return;
+        const ni = Net.getInfo();
+        const myTurnIdx = ni.active && ni.role === 'guest' ? 1 : 0;
+
+        if (!remote && g.mode === 'online') {
+          if (!ni.peerConnected) {
+            g.msg = '⏳ بانتظار اللاعب الثاني...';
+            render();
+            return;
+          }
+          if (g.turn !== myTurnIdx) {
+            g.msg = '⏳ ليس دورك الآن!';
+            render();
+            return;
+          }
+        }
+        if (!remote && g.mode === 'bot' && g.turn !== 0) return;
+
+        g.marked.add(val);
+        if (!g.drawn.includes(val)) g.drawn.push(val);
+
+        const myL = lines(g.cards[0], g.marked);
+        const oppL = lines(g.cards[1], g.marked);
+
+        if (g.mode === 'online') {
+          if (myL >= 5) {
+            g.msg = '🔥 أكملت 5 خطوط! اضغط «إعلان BINGO».';
+            if (!remote && ni.active) Net.send('bingo', 'bingo_mark', { val, drawn: [...g.drawn] });
+            render();
+            return;
+          }
+          if (oppL >= 5) {
+            g.phase = 'done';
+            g.msg = '🏆 الخصم أكمل 5 خطوط وفاز!';
+            if (!remote && ni.active) Net.send('bingo', 'bingo_mark', { val, drawn: [...g.drawn] });
+            render();
+            return;
+          }
+          g.turn = g.turn === 0 ? 1 : 0;
+          g.msg = g.turn === myTurnIdx
+            ? `شُطب (${val}) — 🟢 دورك الآن!`
+            : `شُطب (${val}) — ⏳ دور الخصم...`;
+
+          if (!remote && ni.active) {
+            Net.send('bingo', 'bingo_mark', {
+              val,
+              drawn: [...g.drawn],
+              nextTurn: g.turn,
+            });
+          }
+          render();
+          return;
+        }
+
+        if (myL >= 5) {
+          g.msg = '🔥 أكملت 5 خطوط! اضغط «إعلان BINGO».';
+          render();
+          return;
+        }
+        if (oppL >= 5) {
+          g.phase = 'done';
+          g.msg = '🤖 البوت أكمل 5 خطوط وفاز!';
+          render();
+          return;
+        }
+        g.turn = 1;
+        g.msg = `شطبت (${val}) — ⏳ دور البوت...`;
+        render();
+        clearBotTimer();
+        botTimer = setTimeout(botTurn, 240);
+      }
+
+      function drawNumber() {
+        if (!g || g.phase !== 'play') return;
+        const free = [];
+        for (let n = 1; n <= 25; n++) if (!g.marked.has(n)) free.push(n);
+        if (!free.length) return;
+        const pick = free[Math.floor(Math.random() * free.length)];
+        markVal(pick, false);
+      }
+
+      function clickCell(r, c) {
+        if (!g) return;
+        const val = g.cards[0][r][c];
+        if (g.phase === 'setup') {
+          if (!g.sel) {
+            g.sel = [r, c];
+            g.msg = `اخترت (${val}) — اختر رقماً آخر لتبديله.`;
+          } else if (g.sel[0] === r && g.sel[1] === c) {
+            g.sel = null;
+            g.msg = 'تم إلغاء التحديد.';
+          } else {
+            const [r1, c1] = g.sel;
+            [g.cards[0][r1][c1], g.cards[0][r][c]] = [val, g.cards[0][r1][c1]];
+            g.sel = null;
+            g.msg = 'تم التبديل.';
+            if (Net.getInfo().active) Net.send('bingo', 'bingo_card', { card: g.cards[0] });
+          }
+          render();
+          return;
+        }
+        markVal(val, false);
+      }
+
+      let pktWinnerName = '';
+
+      function claim(remote = false) {
+        if (!g || g.phase !== 'play') return;
+        if (!remote && lines(g.cards[0], g.marked) >= 5) {
+          g.phase = 'done';
+          g.msg = '🏆 مبروك! أعلنت BINGO وفزت!';
+          if (Net.getInfo().active) Net.send('bingo', 'bingo_win', { winner: Net.getInfo().name });
+          render();
+        } else if (remote) {
+          g.phase = 'done';
+          g.msg = `🏆 فاز ${pktWinnerName || 'الخصم'} بـ BINGO!`;
+          render();
+        }
+      }
+
+      function onPkt(pkt) {
+        if (!g) return;
+        const ni = Net.getInfo();
+        if (pkt.type === 'peer_connected') {
+          mode = 'online';
+          g.mode = 'online';
+          if (g.phase === 'setup') g.msg = 'بدّل رقمين أو اخلط الشبكة ثم اضغط «جاهز».';
+          render();
+          return;
+        }
+        if (pkt.type === 'peer_left') {
+          if (g.phase !== 'done') g.msg = '⏳ بانتظار اللاعب الثاني...';
+          render();
+          return;
+        }
+        if (pkt.type === 'bingo_new') {
+          mode = 'online';
+          reset(false);
+          return;
+        }
+        if (pkt.type === 'bingo_card' && Array.isArray(pkt.card)) {
+          g.cards[1] = pkt.card;
+          render();
+          return;
+        }
+        if (pkt.type === 'bingo_mark' && typeof pkt.val === 'number') {
+          mode = 'online';
+          g.mode = 'online';
+          if (g.phase === 'setup') g.phase = 'play';
+          if (Array.isArray(pkt.drawn)) g.drawn = pkt.drawn;
+          g.marked.add(pkt.val);
+
+          const oppL = lines(g.cards[1], g.marked);
+          if (oppL >= 5) {
+            g.phase = 'done';
+            g.msg = '🏆 الخصم أكمل 5 خطوط وفاز!';
+            render();
+            return;
+          }
+          const myTurnIdx = ni.role === 'guest' ? 1 : 0;
+          g.turn = typeof pkt.nextTurn === 'number' ? pkt.nextTurn : (g.turn === 0 ? 1 : 0);
+          g.msg = g.turn === myTurnIdx
+            ? `الخصم شطب (${pkt.val}) — 🟢 دورك الآن!`
+            : `الخصم شطب (${pkt.val}) — ⏳ دور الخصم...`;
+          render();
+          return;
+        }
+        if (pkt.type === 'bingo_win') {
+          pktWinnerName = pkt.winner || 'الخصم';
+          claim(true);
+        }
+      }
+
+      function render() {
+        if (!g) return;
+        const ni = Net.getInfo();
+        const myL = lines(g.cards[0], g.marked);
+        const oppL = lines(g.cards[1], g.marked);
+
+        document.getElementById('b-my-lines').textContent = `${myL} / 5`;
+        document.getElementById('b-opp-lbl').textContent = g.mode === 'online' ? 'خطوط الخصم' : 'خطوط البوت';
+        document.getElementById('b-opp-lines').textContent = `${oppL} / 5`;
+
+        document.getElementById('b-drawn-cnt').textContent = `${g.drawn.length}/25`;
+        const poolEl = document.getElementById('b-pool');
+        poolEl.innerHTML = '';
+        if (!g.drawn.length) {
+          poolEl.innerHTML = '<span style="font-size:0.68rem;color:var(--muted);">لم يُسحب أي رقم بعد</span>';
+        } else {
+          g.drawn.slice(-10).forEach((num, idx, arr) => {
+            const chip = document.createElement('span');
+            chip.className = 'pool-chip num' + (idx === arr.length - 1 ? ' latest' : '');
+            chip.textContent = String(num);
+            poolEl.appendChild(chip);
+          });
+        }
+
+        const nEl = document.getElementById('b-notice');
+        nEl.className = `notice ${g.phase === 'done' ? 'win' : ''}`;
+        nEl.textContent = g.msg;
+
+        document.getElementById('b-setup-bar').classList.toggle('hidden', g.phase !== 'setup');
+        document.getElementById('b-play-bar').classList.toggle('hidden', g.phase !== 'play');
+        document.getElementById('b-claim').disabled = myL < 5;
+
+        const myTurnIdx = g.mode === 'online' && ni.role === 'guest' ? 1 : 0;
+        const canPlay = g.phase === 'play' && (g.mode === 'online' ? (ni.active && ni.peerConnected && g.turn === myTurnIdx) : g.turn === 0);
+        document.getElementById('b-draw-btn').disabled = !canPlay;
+
+        const grid = document.getElementById('b-grid');
+        grid.innerHTML = '';
+        for (let r = 0; r < 5; r++) {
+          for (let c = 0; c < 5; c++) {
+            const val = g.cards[0][r][c];
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'bingo-cell num';
+            btn.textContent = String(val);
+
+            if (g.phase === 'setup' && g.sel && g.sel[0] === r && g.sel[1] === c) {
+              btn.classList.add('sel');
+            }
+            if (g.marked.has(val)) {
+              btn.classList.add('marked');
+            }
+            const disabled = g.phase === 'done'
+              || (g.phase === 'play' && (g.marked.has(val) || !canPlay));
+            btn.disabled = disabled;
+            btn.onclick = () => clickCell(r, c);
+            grid.appendChild(btn);
+          }
+        }
+      }
+
+      return { reset, setMode, setDiff, shuffle, ready, drawNumber, claim, clearBotTimer, onPkt };
+    })();
+
+    /* =====================================================================
+       Top-Level Router, Packet Dispatcher & Per-Game Backdrops
+       ===================================================================== */
+    const App = (() => {
+      let cur = 'hub';
+      const BACKDROPS = {
+        hub: {
+          cls: 'theme-hub',
+          svg: `
+            <path d="M-40 240C160 190 320 300 520 230C680 175 760 250 840 210" stroke="#94a3b8" stroke-width="1.3" />
+            <circle cx="650" cy="260" r="95" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="4 5" />
+          `,
+        },
+        ms: {
+          cls: 'theme-ms',
+          svg: `
+            <path d="M-40 220C140 165 310 275 510 205C670 150 750 225 840 185" stroke="#94a3b8" stroke-width="1.3" />
+            <path d="M-40 660C180 605 350 710 560 635C700 585 770 655 840 620" stroke="#94a3b8" stroke-width="1.3" />
+            <circle cx="640" cy="240" r="105" stroke="#94a3b8" stroke-width="1.1" stroke-dasharray="4 5" />
+          `,
+        },
+        xo: {
+          cls: 'theme-xo',
+          svg: `
+            <line x1="266" y1="90" x2="266" y2="1110" stroke="#94a3b8" stroke-width="1.4" />
+            <line x1="533" y1="90" x2="533" y2="1110" stroke="#94a3b8" stroke-width="1.4" />
+            <line x1="50" y1="430" x2="750" y2="430" stroke="#94a3b8" stroke-width="1.4" />
+            <line x1="50" y1="770" x2="750" y2="770" stroke="#94a3b8" stroke-width="1.4" />
+          `,
+        },
+        bingo: {
+          cls: 'theme-bingo',
+          svg: `
+            <circle cx="170" cy="250" r="85" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="5 5" />
+            <circle cx="630" cy="790" r="110" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="5 5" />
+          `,
+        },
+      };
+
+      Net.setListener((pkt) => {
+        if (!pkt || !pkt.type) return;
+
+        if (pkt.type === 'peer_connected' || pkt.type === 'peer_left' || pkt.type === 'room_closed') {
+          if (cur === 'ms') MS.onPkt(pkt);
+          else if (cur === 'xo') XO.onPkt(pkt);
+          else if (cur === 'bingo') BINGO.onPkt(pkt);
+          return;
+        }
+
+        if (pkt.gameType === 'ms' || pkt.type.startsWith('ms_')) {
+          if (cur !== 'ms') go('ms', true);
+          MS.onPkt(pkt);
+        } else if (pkt.gameType === 'xo' || pkt.type.startsWith('xo_')) {
+          if (cur !== 'xo') go('xo', true);
+          XO.onPkt(pkt);
+        } else if (pkt.gameType === 'bingo' || pkt.type.startsWith('bingo_')) {
+          if (cur !== 'bingo') go('bingo', true);
+          BINGO.onPkt(pkt);
+        } else if (pkt.type === 'go_game' && pkt.game && pkt.game !== cur) {
+          go(pkt.game, true);
+        }
+      });
+
+      function go(target, remote = false) {
+        MS.stopClock();
+        XO.clearBotTimer();
+        BINGO.clearBotTimer();
+        cur = target;
+
+        const spec = BACKDROPS[target] || BACKDROPS.hub;
+        document.getElementById('bg-layer').className = `bg-layer ${spec.cls}`;
+        document.getElementById('bg-svg').innerHTML = spec.svg;
+
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.tab === target);
+        });
+
+        ['hub', 'ms', 'xo', 'bingo'].forEach((v) => {
+          document.getElementById(`view-${v}`).classList.toggle('hidden', v !== target);
+        });
+
+        if (!remote && Net.getInfo().active && target !== 'hub') {
+          Net.send('system', 'go_game', { game: target });
+        }
+
+        if (target === 'ms') MS.reset(false);
+        else if (target === 'xo') XO.reset(false);
+        else if (target === 'bingo') BINGO.reset(false);
+      }
+
+      const current = () => cur;
+
+      return { go, current };
+    })();
+
+    TG.init();
+    App.go('hub');
+  </script>
+</body>
+</html>
