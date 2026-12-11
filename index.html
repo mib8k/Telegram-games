@@ -509,22 +509,6 @@
       font-size: 0.76rem;
       font-weight: 700;
     }
-
-    .code-area {
-      width: 100%;
-      min-height: 54px;
-      max-height: 105px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background-color: var(--bg-input);
-      color: #e2e8f0;
-      padding: 6px 8px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.66rem;
-      direction: ltr;
-      text-align: left;
-      resize: vertical;
-    }
   </style>
 </head>
 <body>
@@ -597,37 +581,26 @@
       </div>
     </section>
 
-    <main id="view-hub" class="stack-md">
+    <main id="view-hub" class="stack-md hidden">
       <div class="card stack-sm">
         <div class="row-flex">
           <strong style="font-size:0.88rem;">💣 كاسحة الألغام 7×7</strong>
           <span class="pill">فردي + منافسة ⏳</span>
         </div>
-        <p style="margin:0;font-size:0.72rem;color:var(--muted);">
-          لعب فردي بـ 3 مستويات أو منافسة ⏳ أونلاين بين لاعبين بنفس توزيع الألغام والعداد المستقل.
-        </p>
         <button type="button" class="btn btn-sky" style="width:100%;" onclick="App.go('ms')">فتح كاسحة الألغام</button>
       </div>
-
       <div class="card stack-sm">
         <div class="row-flex">
           <strong style="font-size:0.88rem;">❌⭕ إكس أو (XO 3×3)</strong>
           <span class="pill">بوت + أونلاين</span>
         </div>
-        <p style="margin:0;font-size:0.72rem;color:var(--muted);">
-          العب ضد البوت (سهل / متوسط / صعب) أو أونلاين فوري بين لاعبين (❌ ضد ⭕).
-        </p>
         <button type="button" class="btn btn-emerald" style="width:100%;" onclick="App.go('xo')">فتح إكس أو XO</button>
       </div>
-
       <div class="card stack-sm">
         <div class="row-flex">
           <strong style="font-size:0.88rem;">🎲 بينغو (5×5)</strong>
           <span class="pill">بوت + أونلاين</span>
         </div>
-        <p style="margin:0;font-size:0.72rem;color:var(--muted);">
-          مسبح أرقام مشترك وتأشير مستقل على شبكة 5×5 ضد البوت أو خصم حقيقي أونلاين.
-        </p>
         <button type="button" class="btn btn-amber" style="width:100%;" onclick="App.go('bingo')">فتح بينغو 5×5</button>
       </div>
     </main>
@@ -804,7 +777,7 @@
   <div id="net-modal" class="modal-bg hidden" role="dialog" aria-modal="true">
     <div class="modal-box">
       <div class="row-flex" style="border-bottom:1px solid var(--border);padding-bottom:8px;">
-        <strong style="font-size:0.86rem;">🌐 ربط سريع (لاعبان)</strong>
+        <strong style="font-size:0.86rem;">🌐 غرف اللعب الأونلاين</strong>
         <button type="button" class="btn" onclick="Net.close()">✕</button>
       </div>
 
@@ -821,7 +794,7 @@
       <input id="net-name" type="hidden" value="لاعب" />
 
       <div id="pane-create" class="stack-md">
-        <button type="button" class="btn btn-sky" style="width:100%;min-height:40px;" onclick="Net.createRoom()">⚡ إنشاء ونسخ الرمز</button>
+        <button type="button" id="btn-do-create" class="btn btn-sky" style="width:100%;min-height:40px;" onclick="Net.createRoom()">⚡ إنشاء ونسخ الرمز</button>
         <div id="net-room-badge" class="hidden" style="background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:8px;">
           <div class="row-flex">
             <span style="font-size:0.7rem;color:var(--muted);">رمز الغرفة:</span>
@@ -829,25 +802,20 @@
             <button type="button" class="btn btn-emerald" onclick="Net.copyCode()">📋 نسخ</button>
           </div>
         </div>
-        <div class="hidden">
-          <textarea id="net-offer-out" class="code-area" readonly></textarea>
-          <textarea id="net-answer-in" class="code-area"></textarea>
-        </div>
       </div>
 
       <div id="pane-join" class="stack-md hidden">
-        <button type="button" class="btn btn-emerald" style="width:100%;min-height:40px;" onclick="Net.joinInstant()">⚡ دخول الغرفة</button>
-        <div class="hidden">
-          <textarea id="net-offer-in" class="code-area"></textarea>
-          <textarea id="net-answer-out" class="code-area" readonly></textarea>
-        </div>
+        <button type="button" id="btn-do-join" class="btn btn-emerald" style="width:100%;min-height:40px;" onclick="Net.joinInstant()">⚡ دخول الغرفة</button>
       </div>
 
-      <div id="net-log" class="notice" style="text-align:right;">جاهز للربط السريع.</div>
+      <div id="net-log" class="notice" style="text-align:right;">جاهز لإنشاء أو دخول غرفة.</div>
     </div>
   </div>
 
   <script>
+    /* =====================================================================
+       Telegram Mini App SDK Bridge & Identity Resolver
+       ===================================================================== */
     const TG = (() => {
       const wa = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
       const user = wa && wa.initDataUnsafe && wa.initDataUnsafe.user ? wa.initDataUnsafe.user : null;
@@ -927,13 +895,17 @@
       return { init, getUser, getDefaultName, getQueryParams };
     })();
 
+    /* =====================================================================
+       OnlineNet: Reliable Supabase REST Room Engine (HTTPS Polling + Events)
+       ===================================================================== */
     const Net = (() => {
-      const CHANNEL_NAME = 'arcade_net_v1';
-      const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+      const SUPABASE_URL = 'https://yjvepbzyofobgkaancjq.supabase.co';
+      const SUPABASE_ANON_KEY = 'sb_publishable_WMBb2K5LlTCh3HNpbGXs4A_WvrLkSR1';
+      const TABLE_ENDPOINT = `${SUPABASE_URL}/rest/v1/game_rooms`;
 
       const senderId = (() => {
         const tgUser = TG.getUser();
-        const key = 'arcade_sender_id_v1';
+        const key = 'arcade_sender_id_v2';
         let id = '';
         try { id = sessionStorage.getItem(key) || ''; } catch (_) {}
         if (!id) {
@@ -946,276 +918,29 @@
 
       let seqCounter = 0;
       const seenSeq = new Set();
+      let pollTimer = null;
+      let pollBusy = false;
+      let writeQueue = Promise.resolve();
+      let onPacket = null;
 
       let info = {
         active: false,
-        role: null,
+        role: null, // 'host' | 'guest'
         code: '',
         name: TG.getDefaultName(),
         peerId: null,
         peerName: 'الخصم',
         peerConnected: false,
-        lastPeerSeen: 0,
       };
 
-      let pc = null;
-      let dc = null;
-      let bc = null;
-      let hbTimer = null;
-      let onPacket = null;
-
-      const SUPABASE_URL = 'https://yjvepbzyofobgkaancjq.supabase.co';
-      const SUPABASE_ANON_KEY = 'sb_publishable_WMBb2K5LlTCh3HNpbGXs4A_WvrLkSR1';
-      let sbSocket = null;
-      let sbHeartbeat = null;
-      let sbReconnectTimer = null;
-      let sbManualClose = false;
-      let sbJoinedTopic = '';
-
-      function emitSupabase(pkt) {
-        if (!sbSocket || sbSocket.readyState !== WebSocket.OPEN || !sbJoinedTopic) return;
-        try {
-          sbSocket.send(JSON.stringify({
-            topic: sbJoinedTopic,
-            event: 'broadcast',
-            payload: { event: 'game_pkt', payload: pkt },
-            ref: String(Date.now()),
-          }));
-        } catch (_) {}
-      }
-
-      function sendSupabasePresence(code) {
-        if (!sbSocket || sbSocket.readyState !== WebSocket.OPEN) return;
-        const topic = `realtime:room_${code}`;
-        try {
-          sbSocket.send(JSON.stringify({
-            topic,
-            event: 'presence',
-            payload: {
-              type: 'track',
-              event: 'join',
-              key: senderId,
-              new_presences: [{
-                user_id: senderId,
-                name: info.name,
-                role: info.role,
-                game: App.current(),
-                online_at: new Date().toISOString(),
-              }],
-            },
-            ref: String(Date.now()),
-          }));
-        } catch (_) {}
-      }
-
-      function bindSupabaseRealtime(code) {
-        cleanupSupabase();
-        if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return;
-        sbManualClose = false;
-        const wsBase = SUPABASE_URL.replace(/^https?:\/\//i, (m) => (m.toLowerCase().startsWith('https') ? 'wss://' : 'ws://'));
-        const wsUrl = `${wsBase}/realtime/v1/websocket?apikey=${encodeURIComponent(SUPABASE_ANON_KEY)}&vsn=1.0.0`;
-        const topic = `realtime:room_${code}`;
-        sbJoinedTopic = topic;
-
-        const scheduleReconnect = () => {
-          clearTimeout(sbReconnectTimer);
-          sbReconnectTimer = setTimeout(connectSb, 1800);
+      function headers(prefer = '') {
+        const h = {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json',
         };
-
-        const connectSb = () => {
-          if (sbManualClose || !info.active || info.code !== code) return;
-          try {
-            sbSocket = new WebSocket(wsUrl);
-          } catch (_) {
-            scheduleReconnect();
-            return;
-          }
-
-          sbSocket.onopen = () => {
-            try {
-              sbSocket.send(JSON.stringify({
-                topic,
-                event: 'phx_join',
-                payload: {
-                  access_token: SUPABASE_ANON_KEY,
-                  config: {
-                    broadcast: { self: false, ack: false },
-                    presence: { key: senderId },
-                  },
-                },
-                ref: 'join_1',
-              }));
-            } catch (_) {}
-
-            clearInterval(sbHeartbeat);
-            sbHeartbeat = setInterval(() => {
-              if (sbSocket && sbSocket.readyState === WebSocket.OPEN) {
-                try {
-                  sbSocket.send(JSON.stringify({
-                    topic: 'phoenix',
-                    event: 'heartbeat',
-                    payload: {},
-                    ref: String(Date.now()),
-                  }));
-                } catch (_) {}
-              }
-            }, 25000);
-          };
-
-          sbSocket.onmessage = (ev) => {
-            try {
-              const msg = JSON.parse(ev.data);
-              if (!msg || msg.topic !== topic) return;
-
-              if (msg.event === 'phx_reply' && msg.ref === 'join_1' && msg.payload && msg.payload.status === 'ok') {
-                sendSupabasePresence(code);
-                send('system', 'hello', { name: info.name, game: App.current() });
-                return;
-              }
-
-              if (msg.event === 'broadcast' && msg.payload && msg.payload.payload) {
-                handleIncoming(msg.payload.payload);
-                return;
-              }
-
-              if (msg.event === 'presence_state' && msg.payload) {
-                Object.keys(msg.payload).forEach((key) => {
-                  if (key && key !== senderId) {
-                    const metas = (msg.payload[key] && msg.payload[key].metas) || [];
-                    const pName = (metas[0] && metas[0].name) || 'الخصم';
-                    markPeerPresent(key, pName);
-                  }
-                });
-                return;
-              }
-
-              if (msg.event === 'presence_diff' && msg.payload) {
-                const joins = msg.payload.joins || {};
-                Object.keys(joins).forEach((key) => {
-                  if (key && key !== senderId) {
-                    const metas = (joins[key] && joins[key].metas) || [];
-                    const pName = (metas[0] && metas[0].name) || 'الخصم';
-                    markPeerPresent(key, pName);
-                  }
-                });
-              }
-            } catch (_) {}
-          };
-
-          sbSocket.onerror = () => {
-            try { sbSocket.close(); } catch (_) {}
-          };
-
-          sbSocket.onclose = () => {
-            clearInterval(sbHeartbeat);
-            sbHeartbeat = null;
-            sbSocket = null;
-            if (!sbManualClose && info.active && info.code === code) {
-              scheduleReconnect();
-            }
-          };
-        };
-
-        connectSb();
-      }
-
-      function cleanupSupabase() {
-        sbManualClose = true;
-        sbJoinedTopic = '';
-        clearTimeout(sbReconnectTimer);
-        sbReconnectTimer = null;
-        clearInterval(sbHeartbeat);
-        sbHeartbeat = null;
-        if (sbSocket) {
-          try {
-            sbSocket.onopen = null;
-            sbSocket.onmessage = null;
-            sbSocket.onerror = null;
-            sbSocket.onclose = null;
-            sbSocket.close();
-          } catch (_) {}
-          sbSocket = null;
-        }
-      }
-
-      const WS_PUBLIC_ENDPOINTS = [
-        (code) => `wss://socketsbay.com/wss/v2/1/demo/?room=${encodeURIComponent(code)}`,
-        () => 'wss://ws.ifelse.io/',
-      ];
-      let ws = null;
-      let wsReconnectTimer = null;
-      let wsManualClose = false;
-      let wsEndpointIdx = 0;
-
-      function emitWs(pkt) {
-        emitSupabase(pkt);
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          try { ws.send(JSON.stringify(pkt)); } catch (_) {}
-        }
-      }
-
-      function bindWebSocketSync(code) {
-        cleanupWebSocket();
-        wsManualClose = false;
-        wsEndpointIdx = 0;
-
-        const scheduleReconnect = () => {
-          clearTimeout(wsReconnectTimer);
-          wsEndpointIdx += 1;
-          wsReconnectTimer = setTimeout(connectAttempt, 1800);
-        };
-
-        const connectAttempt = () => {
-          if (wsManualClose || !info.active || info.code !== code) return;
-          const builder = WS_PUBLIC_ENDPOINTS[wsEndpointIdx % WS_PUBLIC_ENDPOINTS.length];
-          try {
-            ws = new WebSocket(builder(code));
-          } catch (_) {
-            scheduleReconnect();
-            return;
-          }
-
-          ws.onopen = () => {
-            send('system', 'hello', { name: info.name, game: App.current() });
-          };
-
-          ws.onmessage = (ev) => {
-            try {
-              const raw = typeof ev.data === 'string' ? ev.data : '';
-              if (!raw) return;
-              handleIncoming(JSON.parse(raw));
-            } catch (_) {}
-          };
-
-          ws.onerror = () => {
-            try { ws.close(); } catch (_) {}
-          };
-
-          ws.onclose = () => {
-            ws = null;
-            if (!wsManualClose && info.active && info.code === code) {
-              scheduleReconnect();
-            }
-          };
-        };
-
-        connectAttempt();
-      }
-
-      function cleanupWebSocket() {
-        wsManualClose = true;
-        clearTimeout(wsReconnectTimer);
-        wsReconnectTimer = null;
-        if (ws) {
-          try {
-            ws.onopen = null;
-            ws.onmessage = null;
-            ws.onerror = null;
-            ws.onclose = null;
-            ws.close();
-          } catch (_) {}
-          ws = null;
-        }
+        if (prefer) h.Prefer = prefer;
+        return h;
       }
 
       function randCode() {
@@ -1228,26 +953,6 @@
       function log(msg) {
         const el = document.getElementById('net-log');
         if (el) el.textContent = msg;
-      }
-
-      function roomKey(code) {
-        return `arcade_room_${code}`;
-      }
-
-      function writeRoomRecord(code, patch) {
-        try {
-          const cur = JSON.parse(localStorage.getItem(roomKey(code)) || '{}');
-          const next = { ...cur, ...patch, updatedAt: Date.now() };
-          localStorage.setItem(roomKey(code), JSON.stringify(next));
-        } catch (_) {}
-      }
-
-      function readRoomRecord(code) {
-        try {
-          return JSON.parse(localStorage.getItem(roomKey(code)) || 'null');
-        } catch (_) {
-          return null;
-        }
       }
 
       function paintStatus() {
@@ -1277,26 +982,117 @@
           pill.classList.add('wait');
           label.textContent = `${info.code} • بانتظار`;
           peerBar.style.color = 'var(--amber)';
-          peerBar.textContent = 'بانتظار اللاعب الثاني...';
+          peerBar.textContent = `رمز الغرفة [${info.code}] — بانتظار اللاعب الثاني...`;
         }
       }
 
-      function emitRaw(pkt) {
-        const serialized = JSON.stringify(pkt);
-        emitWs(pkt);
-        if (dc && dc.readyState === 'open') {
-          try { dc.send(serialized); } catch (_) {}
+      function markPeerPresent(peerId, peerName) {
+        if (!peerId || peerId === senderId) return;
+        const wasConnected = info.peerConnected;
+        info.peerId = peerId;
+        if (peerName) info.peerName = peerName;
+        info.peerConnected = true;
+        paintStatus();
+        if (!wasConnected && typeof onPacket === 'function') {
+          onPacket({ type: 'peer_connected', gameType: 'system', senderId: peerId, peerName: info.peerName });
         }
-        if (bc) {
-          try { bc.postMessage(pkt); } catch (_) {}
+      }
+
+      async function fetchRoom(code) {
+        const url = `${TABLE_ENDPOINT}?room_code=eq.${encodeURIComponent(code)}&select=*`;
+        const res = await fetch(url, { method: 'GET', headers: headers() });
+        if (!res.ok) {
+          const txt = await res.text().catch(() => '');
+          throw new Error(`HTTP ${res.status}: ${txt}`);
         }
-        try {
-          localStorage.setItem(roomKey(pkt.code), JSON.stringify({
-            ...(readRoomRecord(pkt.code) || {}),
-            lastEvent: pkt,
-            updatedAt: Date.now(),
-          }));
-        } catch (_) {}
+        const rows = await res.json();
+        return Array.isArray(rows) && rows.length ? rows[0] : null;
+      }
+
+      async function upsertRoom(payload) {
+        const url = `${TABLE_ENDPOINT}?on_conflict=room_code`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: headers('resolution=merge-duplicates,return=representation'),
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          const txt = await res.text().catch(() => '');
+          throw new Error(`HTTP ${res.status}: ${txt}`);
+        }
+        const rows = await res.json();
+        return Array.isArray(rows) && rows.length ? rows[0] : null;
+      }
+
+      async function patchRoom(code, patch) {
+        const url = `${TABLE_ENDPOINT}?room_code=eq.${encodeURIComponent(code)}`;
+        const res = await fetch(url, {
+          method: 'PATCH',
+          headers: headers('return=representation'),
+          body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }),
+        });
+        if (!res.ok) {
+          const txt = await res.text().catch(() => '');
+          throw new Error(`HTTP ${res.status}: ${txt}`);
+        }
+        const rows = await res.json();
+        return Array.isArray(rows) && rows.length ? rows[0] : null;
+      }
+
+      function processRoomRow(row) {
+        if (!row || !info.active || row.room_code !== info.code) return;
+
+        if (info.role === 'host' && row.guest_id && row.guest_id !== senderId) {
+          markPeerPresent(row.guest_id, row.guest_name || 'الضيف');
+        } else if (info.role === 'guest' && row.host_id && row.host_id !== senderId) {
+          markPeerPresent(row.host_id, row.host_name || 'المضيف');
+        }
+
+        const events = Array.isArray(row.events) ? row.events : [];
+        for (const pkt of events) {
+          if (!pkt || !pkt.senderId || pkt.senderId === senderId) continue;
+          const dedupKey = `${pkt.senderId}:${pkt.seq}`;
+          if (seenSeq.has(dedupKey)) continue;
+          seenSeq.add(dedupKey);
+
+          if (pkt.type === 'leave') {
+            if (pkt.senderId === info.peerId) {
+              info.peerConnected = false;
+              paintStatus();
+              if (typeof onPacket === 'function') {
+                onPacket({ type: 'peer_left', gameType: 'system', senderId: pkt.senderId });
+              }
+            }
+            continue;
+          }
+
+          markPeerPresent(pkt.senderId, pkt.name || info.peerName);
+          if (typeof onPacket === 'function') {
+            onPacket(pkt);
+          }
+        }
+      }
+
+      function startPolling() {
+        stopPolling();
+        pollTimer = setInterval(async () => {
+          if (!info.active || pollBusy) return;
+          pollBusy = true;
+          try {
+            const row = await fetchRoom(info.code);
+            if (row) processRoomRow(row);
+          } catch (_) {
+            // Silent retry on next tick
+          } finally {
+            pollBusy = false;
+          }
+        }, 700);
+      }
+
+      function stopPolling() {
+        clearInterval(pollTimer);
+        pollTimer = null;
+        pollBusy = false;
       }
 
       function send(gameType, type, data = {}) {
@@ -1307,6 +1103,7 @@
           roomId: info.code,
           code: info.code,
           role: info.role,
+          name: info.name,
           gameType,
           type,
           seq: seqCounter,
@@ -1314,165 +1111,25 @@
           ...data,
         };
         seenSeq.add(`${pkt.senderId}:${pkt.seq}`);
-        emitRaw(pkt);
+
+        const targetCode = info.code;
+        writeQueue = writeQueue.then(async () => {
+          if (!info.active || info.code !== targetCode) return;
+          const row = await fetchRoom(targetCode);
+          const prevEvents = row && Array.isArray(row.events) ? row.events : [];
+          const nextEvents = [...prevEvents.slice(-59), pkt];
+          const patch = { events: nextEvents };
+          if (info.role === 'host') {
+            patch.host_id = senderId;
+            patch.host_name = info.name;
+          } else {
+            patch.guest_id = senderId;
+            patch.guest_name = info.name;
+          }
+          await patchRoom(targetCode, patch);
+        }).catch(() => {});
+
         return pkt;
-      }
-
-      function markPeerPresent(peerId, peerName) {
-        if (!peerId || peerId === senderId) return;
-        const wasConnected = info.peerConnected;
-        info.peerId = peerId;
-        if (peerName) info.peerName = peerName;
-        info.peerConnected = true;
-        info.lastPeerSeen = Date.now();
-        paintStatus();
-        if (!wasConnected && typeof onPacket === 'function') {
-          onPacket({ type: 'peer_connected', gameType: 'system', senderId: peerId, peerName: info.peerName });
-        }
-      }
-
-      function handleIncoming(pkt) {
-        if (!pkt || !info.active) return;
-        const pktRoom = pkt.roomId || pkt.code;
-        if (pktRoom !== info.code) return;
-        if (!pkt.senderId || pkt.senderId === senderId) return;
-
-        if (typeof pkt.seq === 'number') {
-          const dedupKey = `${pkt.senderId}:${pkt.seq}`;
-          if (seenSeq.has(dedupKey)) return;
-          seenSeq.add(dedupKey);
-        }
-
-        if (pkt.type === 'room_create') {
-          if (info.role === 'guest') {
-            markPeerPresent(pkt.senderId, pkt.name || 'المضيف');
-            send('system', 'room_join', { name: info.name, game: App.current() });
-          }
-          return;
-        }
-
-        if (pkt.type === 'room_join' || pkt.type === 'hello') {
-          markPeerPresent(pkt.senderId, pkt.name || (info.role === 'host' ? 'الضيف' : 'المضيف'));
-          if (pkt.type === 'room_join') {
-            send('system', 'hello', { name: info.name, game: App.current() });
-          }
-          return;
-        }
-
-        if (pkt.type === 'hb') {
-          markPeerPresent(pkt.senderId, pkt.name || info.peerName);
-          return;
-        }
-
-        if (pkt.type === 'leave') {
-          if (pkt.senderId === info.peerId) {
-            info.peerConnected = false;
-            paintStatus();
-            if (typeof onPacket === 'function') {
-              onPacket({ type: 'peer_left', gameType: 'system', senderId: pkt.senderId });
-            }
-          }
-          return;
-        }
-
-        markPeerPresent(pkt.senderId, pkt.peerName);
-        if (typeof onPacket === 'function') {
-          onPacket(pkt);
-        }
-      }
-
-      function onStorageEvent(ev) {
-        if (!info.active || !ev.newValue) return;
-        if (ev.key !== roomKey(info.code)) return;
-        try {
-          const rec = JSON.parse(ev.newValue);
-          if (rec && rec.lastEvent) handleIncoming(rec.lastEvent);
-          if (info.role === 'host' && rec && rec.guest && rec.guest.senderId && rec.guest.senderId !== senderId) {
-            markPeerPresent(rec.guest.senderId, rec.guest.name || 'الضيف');
-          }
-          if (info.role === 'guest' && rec && rec.host && rec.host.senderId && rec.host.senderId !== senderId) {
-            markPeerPresent(rec.host.senderId, rec.host.name || 'المضيف');
-          }
-        } catch (_) {}
-      }
-
-      function bindSameBrowserSync(code) {
-        cleanupSync();
-        bindSupabaseRealtime(code);
-        bindWebSocketSync(code);
-        if ('BroadcastChannel' in window) {
-          bc = new BroadcastChannel(CHANNEL_NAME);
-          bc.onmessage = (ev) => handleIncoming(ev.data);
-        }
-        window.addEventListener('storage', onStorageEvent);
-
-        const existing = readRoomRecord(code);
-        if (existing) {
-          if (info.role === 'host' && existing.guest && existing.guest.senderId !== senderId) {
-            markPeerPresent(existing.guest.senderId, existing.guest.name || 'الضيف');
-          }
-          if (info.role === 'guest' && existing.host && existing.host.senderId !== senderId) {
-            markPeerPresent(existing.host.senderId, existing.host.name || 'المضيف');
-          }
-          if (existing.lastEvent) handleIncoming(existing.lastEvent);
-        }
-
-        hbTimer = setInterval(() => {
-          if (!info.active) return;
-          const rec = readRoomRecord(info.code);
-          if (rec) {
-            const other = info.role === 'host' ? rec.guest : rec.host;
-            if (other && other.senderId && other.senderId !== senderId) {
-              const alive = Date.now() - (other.seenAt || 0) < 9000;
-              if (alive) {
-                markPeerPresent(other.senderId, other.name);
-              } else if (info.peerConnected && !(dc && dc.readyState === 'open')) {
-                info.peerConnected = false;
-                paintStatus();
-              }
-            }
-          }
-          sendSupabasePresence(info.code);
-          send('system', 'hb', { name: info.name, game: App.current() });
-        }, 2000);
-      }
-
-      function cleanupSync() {
-        cleanupWebSocket();
-        cleanupSupabase();
-        clearInterval(hbTimer);
-        hbTimer = null;
-        if (bc) {
-          try { bc.close(); } catch (_) {}
-          bc = null;
-        }
-        window.removeEventListener('storage', onStorageEvent);
-      }
-
-      function bindDataChannel(channel) {
-        channel.onopen = () => {
-          send('system', 'hello', { name: info.name, game: App.current() });
-          log('✅ تم ربط قناة WebRTC المباشرة بين الطرفين.');
-        };
-        channel.onmessage = (ev) => {
-          try { handleIncoming(JSON.parse(ev.data)); } catch (_) {}
-        };
-      }
-
-      function waitIce(conn) {
-        return new Promise((resolve) => {
-          if (conn.iceGatheringState === 'complete') return resolve();
-          const finish = () => {
-            conn.removeEventListener('icegatheringstatechange', check);
-            clearTimeout(timer);
-            resolve();
-          };
-          const check = () => {
-            if (conn.iceGatheringState === 'complete') finish();
-          };
-          const timer = setTimeout(finish, 1600);
-          conn.addEventListener('icegatheringstatechange', check);
-        });
       }
 
       async function createRoom() {
@@ -1480,98 +1137,151 @@
         const code = (document.getElementById('net-code').value.trim().toUpperCase() || randCode()).slice(0, 10);
         document.getElementById('net-code').value = code;
 
-        cleanupPeer();
-        seenSeq.clear();
-        info = {
-          active: true,
-          role: 'host',
-          code,
-          name,
-          peerId: null,
-          peerName: 'اللاعب 2',
-          peerConnected: false,
-          lastPeerSeen: 0,
-        };
-
-        writeRoomRecord(code, {
-          roomId: code,
-          host: { senderId, name, seenAt: Date.now() },
-        });
-        bindSameBrowserSync(code);
-        paintStatus();
-        send('system', 'room_create', { name, game: App.current() });
+        const btn = document.getElementById('btn-do-create');
+        if (btn) btn.disabled = true;
+        log('⏳ جاري إنشاء الغرفة على السيرفر...');
 
         try {
-          pc = new RTCPeerConnection(rtcConfig);
-          dc = pc.createDataChannel('arcade');
-          bindDataChannel(dc);
-          await pc.setLocalDescription(await pc.createOffer());
-          await waitIce(pc);
-        } catch (_) {}
+          stopPolling();
+          seenSeq.clear();
+          seqCounter = 0;
 
-        const badge = document.getElementById('net-room-badge');
-        const disp = document.getElementById('net-room-code-display');
-        if (badge && disp) {
-          badge.classList.remove('hidden');
-          disp.textContent = code;
-        }
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(code).catch(() => {});
+          await upsertRoom({
+            room_code: code,
+            host_id: senderId,
+            host_name: name,
+            guest_id: null,
+            guest_name: null,
+            game_type: App.current(),
+            events: [],
+            updated_at: new Date().toISOString(),
+          });
+
+          info = {
+            active: true,
+            role: 'host',
+            code,
+            name,
+            peerId: null,
+            peerName: 'اللاعب 2',
+            peerConnected: false,
+          };
+
+          paintStatus();
+          startPolling();
+
+          const badge = document.getElementById('net-room-badge');
+          const disp = document.getElementById('net-room-code-display');
+          if (badge && disp) {
+            badge.classList.remove('hidden');
+            disp.textContent = code;
           }
-        } catch (_) {}
-        log(`✅ الغرفة [${code}] جاهزة وتم نسخ الرمز.`);
-        if (typeof onPacket === 'function') {
-          onPacket({ type: 'room_ready', gameType: 'system', code });
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(code).catch(() => {});
+            }
+          } catch (_) {}
+
+          log(`✅ الغرفة [${code}] شغّالة وجاهزة.`);
+          if (typeof onPacket === 'function') {
+            onPacket({ type: 'room_ready', gameType: 'system', code });
+          }
+          close();
+        } catch (err) {
+          log(`❌ تعذر إنشاء الغرفة. تأكد من تنفيذ جدول game_rooms في Supabase.`);
+        } finally {
+          if (btn) btn.disabled = false;
         }
-        close();
       }
 
-      function joinInstant() {
+      async function joinInstant() {
         const name = document.getElementById('net-name').value.trim() || TG.getDefaultName();
         const code = document.getElementById('net-code').value.trim().toUpperCase();
         if (!code) {
           log('⚠️ أدخل رمز الغرفة أولاً.');
           return;
         }
-        cleanupPeer();
-        seenSeq.clear();
-        info = {
-          active: true,
-          role: 'guest',
-          code,
-          name,
-          peerId: null,
-          peerName: 'المضيف',
-          peerConnected: false,
-          lastPeerSeen: 0,
-        };
 
-        writeRoomRecord(code, {
-          roomId: code,
-          guest: { senderId, name, seenAt: Date.now() },
-        });
-        bindSameBrowserSync(code);
-        paintStatus();
-        send('system', 'room_join', { name, game: App.current() });
-        log(`✅ دخلت الغرفة [${code}].`);
-        if (typeof onPacket === 'function') {
-          onPacket({ type: 'room_joined', gameType: 'system', code });
+        const btn = document.getElementById('btn-do-join');
+        if (btn) btn.disabled = true;
+        log(`⏳ جاري الاتصال بالغرفة [${code}]...`);
+
+        try {
+          stopPolling();
+          seenSeq.clear();
+          seqCounter = 0;
+
+          let row = await fetchRoom(code);
+          if (!row) {
+            // If room link came from bot before host opened it, create it as host seamlessly
+            row = await upsertRoom({
+              room_code: code,
+              host_id: senderId,
+              host_name: name,
+              guest_id: null,
+              guest_name: null,
+              game_type: App.current(),
+              events: [],
+              updated_at: new Date().toISOString(),
+            });
+
+            info = {
+              active: true,
+              role: 'host',
+              code,
+              name,
+              peerId: null,
+              peerName: 'اللاعب 2',
+              peerConnected: false,
+            };
+            paintStatus();
+            startPolling();
+            log(`✅ تم فتح الغرفة [${code}] وبانتظار اللاعب الثاني.`);
+            close();
+            return;
+          }
+
+          const isSameHost = row.host_id === senderId;
+          const assignedRole = isSameHost ? 'host' : 'guest';
+
+          if (!isSameHost) {
+            row = await patchRoom(code, {
+              guest_id: senderId,
+              guest_name: name,
+            });
+          }
+
+          info = {
+            active: true,
+            role: assignedRole,
+            code,
+            name,
+            peerId: assignedRole === 'guest' ? row.host_id : row.guest_id,
+            peerName: assignedRole === 'guest' ? (row.host_name || 'المضيف') : (row.guest_name || 'الضيف'),
+            peerConnected: false,
+          };
+
+          paintStatus();
+          processRoomRow(row);
+          startPolling();
+
+          log(`✅ تم الانضمام إلى الغرفة [${code}].`);
+          if (typeof onPacket === 'function') {
+            onPacket({ type: 'room_joined', gameType: 'system', code });
+          }
+          close();
+        } catch (err) {
+          log(`❌ فشل الدخول للغرفة [${code}]. تأكد من إعداد جدول Supabase.`);
+        } finally {
+          if (btn) btn.disabled = false;
         }
-        close();
-      }
-
-      function cleanupPeer() {
-        cleanupSync();
-        if (dc) { try { dc.close(); } catch (_) {} dc = null; }
-        if (pc) { try { pc.close(); } catch (_) {} pc = null; }
       }
 
       function leave() {
         if (info.active) {
           send('system', 'leave', { name: info.name });
         }
-        cleanupPeer();
+        stopPolling();
         info = {
           active: false,
           role: null,
@@ -1580,7 +1290,6 @@
           peerId: null,
           peerName: 'الخصم',
           peerConnected: false,
-          lastPeerSeen: 0,
         };
         paintStatus();
         if (typeof onPacket === 'function') {
@@ -1632,6 +1341,9 @@
       };
     })();
 
+    /* =====================================================================
+       1. Minesweeper 7x7
+       ===================================================================== */
     const MS = (() => {
       const R = 7, C = 7;
       const PRESETS = {
@@ -1882,9 +1594,7 @@
 
           if (!remote && ni.active) {
             Net.send('ms', 'ms_mine', {
-              idx,
-              r,
-              c,
+              idx, r, c,
               eliminated: true,
               done: p.done,
               revealedCount: p.rev.size,
@@ -1911,9 +1621,7 @@
           note(`🏆 فاز ${p.name} بالمنافسة ⏳ في ${fmt(g.sec)}!`, 'win');
           if (!remote && ni.active) {
             Net.send('ms', 'ms_finish', {
-              idx,
-              r,
-              c,
+              idx, r, c,
               done: true,
               eliminated: false,
               revealedCount: p.rev.size,
@@ -1929,9 +1637,7 @@
 
         if (!remote && ni.active) {
           Net.send('ms', 'ms_sync', {
-            idx,
-            r,
-            c,
+            idx, r, c,
             revealedCount: p.rev.size,
             done: p.done,
             eliminated: p.eliminated,
@@ -1992,7 +1698,7 @@
           render();
           return;
         }
-        if (pkt.type === 'ms_sync' || pkt.type === 'ms_progress') {
+        if (pkt.type === 'ms_sync') {
           const p = g.duel[pkt.idx];
           if (!p) return;
           if (Array.isArray(pkt.rev)) p.rev = new Set(pkt.rev);
@@ -2005,9 +1711,6 @@
           if (typeof pkt.timeMs === 'number') {
             g.timeMs = Math.max(g.timeMs || 0, pkt.timeMs);
             g.sec = g.timeMs / 1000;
-          } else if (typeof pkt.sec === 'number') {
-            g.sec = Math.max(g.sec, pkt.sec);
-            g.timeMs = g.sec * 1000;
           }
           render();
           return;
@@ -2021,9 +1724,6 @@
           if (typeof pkt.timeMs === 'number') {
             g.timeMs = pkt.timeMs;
             g.sec = g.timeMs / 1000;
-          } else if (typeof pkt.sec === 'number') {
-            g.sec = pkt.sec;
-            g.timeMs = pkt.sec * 1000;
           }
           g.status = 'finished';
           g.gameOver = true;
@@ -2043,9 +1743,6 @@
           if (typeof pkt.timeMs === 'number') {
             g.timeMs = pkt.timeMs;
             g.sec = g.timeMs / 1000;
-          } else if (typeof pkt.sec === 'number') {
-            g.sec = pkt.sec;
-            g.timeMs = pkt.sec * 1000;
           }
           g.status = 'finished';
           g.gameOver = true;
@@ -2241,6 +1938,9 @@
       return { reset, setMode, setDiff, toggleSoloFlag, toggleDuelFlag, stopClock, onPkt };
     })();
 
+    /* =====================================================================
+       2. XO 3x3
+       ===================================================================== */
     const XO = (() => {
       const WINS = [
         [0,1,2],[3,4,5],[6,7,8],
@@ -2563,6 +2263,9 @@
       return { reset, setMode, setDiff, forfeit, clearBotTimer, onPkt };
     })();
 
+    /* =====================================================================
+       3. Bingo 5x5
+       ===================================================================== */
     const BINGO = (() => {
       let mode = 'bot';
       let diff = 'medium';
@@ -2952,6 +2655,9 @@
       return { reset, setMode, setDiff, shuffle, ready, drawNumber, claim, clearBotTimer, onPkt };
     })();
 
+    /* =====================================================================
+       Top-Level Router
+       ===================================================================== */
     const App = (() => {
       let cur = 'ms';
       let step = 'game';
